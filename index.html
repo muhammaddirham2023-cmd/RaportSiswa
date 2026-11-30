@@ -7,10 +7,13 @@ body{margin:0;font:14px/1.4 "Segoe UI",system-ui,sans-serif;background:#eef2ef;c
 header{background:#14532d;color:#fff;padding:10px 16px}
 header h1{margin:0;font-size:18px}
 #info{font-size:12px;opacity:.85}
-nav{display:flex;flex-wrap:wrap;gap:4px;background:#166534;padding:6px 10px}
-nav button{background:none;border:0;color:#d6f0de;padding:8px 12px;border-radius:6px;cursor:pointer;font:inherit}
+#layout{display:flex;align-items:stretch;min-height:calc(100vh - 62px)}
+nav{display:flex;flex-direction:column;gap:4px;background:#166534;padding:12px 10px;width:220px;flex-shrink:0}
+nav button{background:none;border:0;color:#d6f0de;padding:11px 14px;border-radius:6px;cursor:pointer;font:inherit;text-align:left;width:100%}
+nav button:hover{background:#1c7a40}
 nav button.on{background:#fff;color:#14532d;font-weight:600}
-main{padding:14px;max-width:1150px;margin:auto}
+main{padding:14px;flex:1;min-width:0}
+@media(max-width:760px){#layout{flex-direction:column}nav{width:auto;flex-direction:row;overflow-x:auto;padding:6px 10px}nav button{width:auto;white-space:nowrap}}
 .card{background:#fff;border:1px solid #d5ddd8;border-radius:8px;padding:14px;margin-bottom:12px}
 h2{margin:0 0 10px;font-size:16px}
 .sc{overflow-x:auto;margin-bottom:8px}
@@ -30,15 +33,17 @@ small{color:#5b6b64}
 #paper{background:#fff;border:1px solid #c8d2cc;padding:8px;margin-top:10px;overflow-x:auto}
 @media print{
  header,nav,.noprint{display:none!important}
- body{background:#fff}main{padding:0;max-width:none}
+ body{background:#fff}#layout{display:block}main{padding:0;max-width:none}
  .card{border:0;padding:0;margin:0}#paper{border:0;padding:0}
  @page{size:A4;margin:15mm}
 }
 </style></head>
 <body>
 <header><h1>Aplikasi Raport</h1><div id="info"></div></header>
+<div id="layout">
 <nav id="nav"></nav>
 <main id="main"></main>
+</div>
 <script>
 const K='raportApp.v1',$=id=>document.getElementById(id);
 const g=(k,a)=>a.map(n=>[n,k]);
