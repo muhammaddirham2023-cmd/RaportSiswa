@@ -55,12 +55,12 @@ const TPL={
  'Pondok Pesantren':[...g('Diniyah',["Al-Qur'an / Tahfidz",'Tajwid','Fiqih','Akidah Akhlak','Nahwu','Shorof','Hadits','Bahasa Arab']),...g('Umum',['Bahasa Indonesia','Matematika','Bahasa Inggris']),...g('Akhlak dan Ibadah',['Kedisiplinan','Ibadah','Akhlak'])]
 };
 const PA={'TK':[85,70,55]};
-const TABS=[['lembaga','Profil Lembaga','a'],['tahun','Tahun & Semester','a'],['siswa','Siswa/Santri','a'],['guru','Guru/Ustadz','a'],['komp','Komponen Penilaian','a'],['nilai','Isi Nilai','ap'],['cetak','Cetak Raport','ap'],['pengguna','Pengguna','a'],['akun','Akun Saya','ap']];
+const TABS=[['lembaga','Profil Lembaga','a'],['tahun','Tahun & Semester','a'],['siswa','Siswa/Santri','a'],['guru','Guru/Ustadz','a'],['komp','Komponen Penilaian','a'],['nilai','Isi Nilai','ap'],['absen','Absensi','ap'],['cetak','Cetak Raport','ap'],['hadirguru','Kehadiran Pengajar','a'],['pengguna','Pengguna','a'],['akun','Akun Saya','ap']];
 const uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const mk=j=>TPL[j].map(([nama,kelompok])=>({id:uid(),nama,kelompok}));
-function fresh(){return{lem:{nama:'',alamat:'',kota:'',kepsek:'',nip:'',jenjang:'SD',pa:90,pb:80,pc:70},tahun:[{id:'t1',nama:'2026/2027'}],akt:{t:'t1',s:'Ganjil'},siswa:[],guru:[],komp:mk('SD'),nilai:{},users:[]}}
-function load(){try{const s=localStorage.getItem(K);if(s){const d=JSON.parse(s);d.users=d.users||[];return d}}catch(e){}return fresh()}
+function fresh(){return{lem:{nama:'',alamat:'',kota:'',kepsek:'',nip:'',jenjang:'SD',pa:90,pb:80,pc:70},tahun:[{id:'t1',nama:'2026/2027'}],akt:{t:'t1',s:'Ganjil'},siswa:[],guru:[],komp:mk('SD'),nilai:{},users:[],absen:{},absenGuru:{}}}
+function load(){try{const s=localStorage.getItem(K);if(s){const d=JSON.parse(s);d.users=d.users||[];d.absen=d.absen||{};d.absenGuru=d.absenGuru||{};return d}}catch(e){}return fresh()}
 function save(){try{localStorage.setItem(K,JSON.stringify(db))}catch(e){alert('Data gagal disimpan di browser ini. Gunakan Cadangkan Data di Profil Lembaga.')}}
 let db=load(),tab='lembaga',cur={kelas:''};
 const J=()=>db.lem.jenjang,pondok=()=>J()=='Pondok Pesantren';
@@ -130,7 +130,7 @@ function dl(name,type,data){
 }
 function cetak(){window.Android?Android.printPage():window.print()}
 function backup(){dl('cadangan-raport.json','application/json',JSON.stringify(db))}
-function restore(el){const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.lem||!d.siswa)throw 0;d.users=d.users||[];db=d;sess=null;lupa=false;showCode=null;try{sessionStorage.removeItem('raportApp.u')}catch(e){}save();render()}catch(e){alert('File cadangan tidak valid.')}};r.readAsText(f)}
+function restore(el){const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.lem||!d.siswa)throw 0;d.users=d.users||[];d.absen=d.absen||{};d.absenGuru=d.absenGuru||{};db=d;sess=null;lupa=false;showCode=null;try{sessionStorage.removeItem('raportApp.u')}catch(e){}save();render()}catch(e){alert('File cadangan tidak valid.')}};r.readAsText(f)}
 function go(k){tab=k;render()}
 
 /* ---------- login & hak akses ---------- */
@@ -201,6 +201,73 @@ VIEWS.akun=()=>{const u=cu();
  let h=card('Akun Saya',`<p>${esc(u.nama)} • ${u.role=='admin'?'Admin':'Pengajar'}${u.role=='pengajar'?' • Kelas: '+esc(u.kelas||'semua'):''}</p><div class="row">${fl('Kata sandi lama','po','password')}${fl('Kata sandi baru (min. 6)','pn','password')}${fl('Ulangi kata sandi baru','pn2','password')}</div><br><button class="b" onclick="chPw()">Ganti Kata Sandi</button>`);
  if(u.role=='admin')h+=card('Kode Pemulihan',`<p>Status: <b>${u.rh?'sudah dibuat':'belum dibuat'}</b></p><small>Dipakai lewat "Lupa kata sandi?" di layar login kalau kata sandi admin terlupa. Membuat kode baru menghanguskan kode lama.</small><br><br><div class="row">${fl('Kata sandi saat ini (untuk konfirmasi)','kp','password')}</div><br><button class="b g" onclick="genRec()">${u.rh?'Buat Kode Baru':'Buat Kode Pemulihan'}</button>`);
  return h};
+
+/* ---------- absensi ---------- */
+const hari=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+const abKey=(t,sid)=>t+'|'+sid;
+function setAb(sid,v){const k=abKey(cur.tgl,sid);if(v=='-')delete db.absen[k];else db.absen[k]=v;save();const r=$('rekap');if(r)r.innerHTML=rekapHtml()}
+function semuaHadir(){db.siswa.filter(s=>s.kelas==cur.kelas).forEach(s=>db.absen[abKey(cur.tgl,s.id)]='H');save();render()}
+function hitungAb(){
+ const sis=db.siswa.filter(s=>s.kelas==cur.kelas),m={};
+ sis.forEach(s=>m[s.id]={H:0,S:0,I:0,A:0});
+ for(const k in db.absen){const[t,id]=k.split('|');if(t<cur.dari||t>cur.sampai||!m[id])continue;const v=db.absen[k];if(m[id][v]!==undefined)m[id][v]++}
+ return{sis,m};
+}
+function rekapHtml(){
+ const{sis,m}=hitungAb();if(!sis.length)return '<p>Belum ada data di kelas ini.</p>';
+ return '<div class="sc"><table class="t"><tr><th>Nama</th><th>H</th><th>S</th><th>I</th><th>A</th></tr>'+sis.map(s=>`<tr><td style="white-space:nowrap;padding:4px 6px">${esc(s.nama)}</td>`+['H','S','I','A'].map(x=>`<td style="text-align:center;padding:4px">${m[s.id][x]}</td>`).join('')+'</tr>').join('')+'</table></div>';
+}
+function terapkanAb(){
+ const{sis,m}=hitungAb();if(!sis.length)return;
+ if(!confirm('Jumlah Sakit, Izin, dan Alpa kelas '+cur.kelas+' periode '+cur.dari+' s/d '+cur.sampai+' akan menimpa isian S/I/A di Isi Nilai (TA '+tahunNama()+', semester '+db.akt.s+'). Lanjutkan?'))return;
+ sis.forEach(s=>{const k=ak()+s.id,n=db.nilai[k]=db.nilai[k]||{};n._s=m[s.id].S;n._i=m[s.id].I;n._a=m[s.id].A});
+ save();alert('Rekap kehadiran sudah diterapkan ke Isi Nilai dan raport.');
+}
+VIEWS.absenSiswa=()=>{
+ const ks=fk();if(!ks.length)return card('Absensi','Belum ada kelas. Tambahkan '+labS().toLowerCase()+' beserta kelasnya di menu Siswa/Santri.');
+ cur.tgl=cur.tgl||hari();cur.sampai=cur.sampai||hari();cur.dari=cur.dari||hari().slice(0,8)+'01';
+ const sis=db.siswa.filter(s=>s.kelas==cur.kelas);
+ const opt=v=>['-','H','S','I','A'].map(o=>`<option ${o==v?'selected':''}>${o}</option>`).join('');
+ const hr=new Date(cur.tgl+'T00:00:00').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+ let h=`<div class="row"><div><label>Kelas</label><select onchange="cur.kelas=this.value;render()">${ks.map(k=>`<option ${k==cur.kelas?'selected':''}>${esc(k)}</option>`).join('')}</select></div><div><label>Tanggal</label><input type="date" value="${esc(cur.tgl)}" onchange="cur.tgl=this.value||hari();render()"></div></div><small>${esc(hr)}. H = hadir, S = sakit, I = izin, A = alpa, "-" = belum dicatat. Tersimpan otomatis.</small><br><br>`;
+ h+=sis.length?'<div class="sc"><table class="t"><tr><th>Nama</th><th style="width:90px">Status</th></tr>'+sis.map(s=>`<tr><td style="white-space:nowrap;padding:4px 6px">${esc(s.nama)}</td><td><select onchange="setAb('${s.id}',this.value)">${opt(db.absen[abKey(cur.tgl,s.id)]||'-')}</select></td></tr>`).join('')+'</table></div><button class="b" onclick="semuaHadir()">Semua Hadir</button>':'<p>Belum ada data di kelas ini.</p>';
+ return card('Absensi Harian',h)+card('Rekap Kehadiran',`<div class="row"><div><label>Dari tanggal</label><input type="date" value="${esc(cur.dari)}" onchange="cur.dari=this.value||cur.dari;$('rekap').innerHTML=rekapHtml()"></div><div><label>Sampai tanggal</label><input type="date" value="${esc(cur.sampai)}" onchange="cur.sampai=this.value||cur.sampai;$('rekap').innerHTML=rekapHtml()"></div></div><br><div id="rekap">${rekapHtml()}</div><button class="b g" onclick="terapkanAb()">Terapkan ke Raport</button><br><small>Mengisi kolom S, I, A di Isi Nilai sesuai periode di atas untuk kelas ini. Isian lama di kolom itu akan tertimpa.</small>`);
+};
+
+/* ---------- kehadiran pengajar ---------- */
+const jam=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const NS={H:'Hadir',S:'Sakit',I:'Izin',A:'Alpa'};
+const guruU=()=>db.users.filter(u=>u.role=='pengajar');
+function absenSaya(st){const u=cu(),k=hari()+'|'+u.id,p=db.absenGuru[k]||{};db.absenGuru[k]={s:st,j:p.s==st&&p.j?p.j:(st=='H'?jam():''),c:V('agc').trim()};save();render()}
+function setAg(id,st){const k=cur.tgg+'|'+id,p=db.absenGuru[k];if(st=='-')delete db.absenGuru[k];else db.absenGuru[k]={s:st,j:p&&p.s==st?p.j:'',c:p?p.c:''};save();render()}
+function setAgC(id,v){const p=db.absenGuru[cur.tgg+'|'+id];if(p){p.c=v;save()}else alert('Pilih status kehadiran dulu sebelum menulis catatan.')}
+function ringkasG(){
+ const grp={H:[],S:[],I:[],A:[],'-':[]};
+ guruU().forEach(u=>{const r=db.absenGuru[cur.tgg+'|'+u.id];grp[r&&grp[r.s]?r.s:'-'].push(r&&r.s=='H'&&r.j?u.nama+' ('+r.j+')':u.nama)});
+ const row=(l,a)=>`<p style="margin:4px 0"><b>${l} (${a.length}):</b> ${a.length?a.map(esc).join(', '):'-'}</p>`;
+ return row('Hadir',grp.H)+row('Sakit',grp.S)+row('Izin',grp.I)+row('Alpa',grp.A)+row('Belum absen',grp['-']);
+}
+function rekapG(){
+ const us=guruU(),m={};us.forEach(u=>m[u.id]={H:0,S:0,I:0,A:0});
+ for(const k in db.absenGuru){const[t,id]=k.split('|');if(t<cur.gdari||t>cur.gsampai||!m[id])continue;const v=db.absenGuru[k].s;if(m[id][v]!==undefined)m[id][v]++}
+ return '<div class="sc"><table class="t"><tr><th>Nama</th><th>H</th><th>S</th><th>I</th><th>A</th></tr>'+us.map(u=>`<tr><td style="white-space:nowrap;padding:4px 6px">${esc(u.nama)}</td>`+['H','S','I','A'].map(x=>`<td style="text-align:center;padding:4px">${m[u.id][x]}</td>`).join('')+'</tr>').join('')+'</table></div>';
+}
+function sayaHtml(){
+ const u=cu(),r=db.absenGuru[hari()+'|'+u.id];
+ const st=r?`<p>Status hari ini: <b>${NS[r.s]||''}</b>${r.j?' • jam '+esc(r.j):''}${r.c?' • '+esc(r.c):''}</p>`:'<p>Kamu belum absen hari ini.</p>';
+ return card('Absensi Saya',st+`<div class="row">${fl('Catatan (opsional)','agc')}</div><br><button class="b" onclick="absenSaya('H')">Hadir</button><button class="b g" onclick="absenSaya('S')">Sakit</button><button class="b g" onclick="absenSaya('I')">Izin</button><br><small>Dicatat untuk hari ini, jam masuk otomatis. Menekan tombol lagi memperbarui catatan hari ini.</small>`);
+}
+VIEWS.absen=()=>(cu().role=='pengajar'?sayaHtml():'')+VIEWS.absenSiswa();
+VIEWS.hadirguru=()=>{
+ cur.tgg=cur.tgg||hari();cur.gsampai=cur.gsampai||hari();cur.gdari=cur.gdari||hari().slice(0,8)+'01';
+ const us=guruU();
+ if(!us.length)return card('Kehadiran Pengajar','Belum ada akun pengajar. Tambahkan di menu Pengguna.');
+ const opt=v=>['-','H','S','I','A'].map(o=>`<option ${o==v?'selected':''}>${o}</option>`).join('');
+ const hr=new Date(cur.tgg+'T00:00:00').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+ const rows=us.map(u=>{const r=db.absenGuru[cur.tgg+'|'+u.id]||{};return `<tr><td style="white-space:nowrap;padding:4px 6px">${esc(u.nama)}</td><td><select onchange="setAg('${u.id}',this.value)">${opt(r.s||'-')}</select></td><td style="text-align:center;padding:4px">${esc(r.j)}</td><td><input value="${esc(r.c)}" onchange="setAgC('${u.id}',this.value)"></td></tr>`}).join('');
+ return card('Kehadiran Pengajar',`<div class="row"><div><label>Tanggal</label><input type="date" value="${esc(cur.tgg)}" onchange="cur.tgg=this.value||hari();render()"></div><div></div></div><small>${esc(hr)}</small><br><br>${ringkasG()}<br><div class="sc"><table class="t"><tr><th>Nama</th><th style="width:90px">Status</th><th>Jam</th><th>Catatan</th></tr>${rows}</table></div><small>Pengajar mencatat sendiri lewat menu Absensi. Admin juga bisa mengisi atau mengoreksi di sini. H = hadir, S = sakit, I = izin, A = alpa.</small>`)
+ +card('Rekap Kehadiran Pengajar',`<div class="row"><div><label>Dari tanggal</label><input type="date" value="${esc(cur.gdari)}" onchange="cur.gdari=this.value||cur.gdari;$('rekapg').innerHTML=rekapG()"></div><div><label>Sampai tanggal</label><input type="date" value="${esc(cur.gsampai)}" onchange="cur.gsampai=this.value||cur.gsampai;$('rekapg').innerHTML=rekapG()"></div></div><br><div id="rekapg">${rekapG()}</div>`);
+};
 
 /* ---------- raport ---------- */
 function rp(s,i){
