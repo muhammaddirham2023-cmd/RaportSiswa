@@ -202,13 +202,6 @@ async function loadAll(){
 async function refresh(){try{await flush();await loadAll();render()}catch(e){st(e.message,true)}}
 function login(){tab=cu().role=='admin'?'lembaga':'nilai';render()}
 function logout(){setS(null);sess=null;snap=null;db=fresh();render()}
-async function doLogin(){
- const now=Date.now();if(now<lock)return $('lerr').textContent='Terlalu banyak percobaan. Coba lagi sekitar 30 detik.';
- const un=V('lu').trim().toLowerCase(),em=un.includes('@')?un:un+'@raport.local';
- $('lerr').textContent='Memeriksa…';
- try{setS(await tokReq({email:em,password:V('lp')},'password'));await loadAll();fails=0;login()}
- catch(e){if(++fails>=5){lock=now+30000;fails=0}setS(null);$('lerr').textContent=e.message=='Failed to fetch'?'Tidak bisa terhubung ke internet.':/invalid/i.test(e.message)?'Nama pengguna atau kata sandi salah.':e.message}
-}
 async function kelola(b){const t=await tok(),r=await fetch(SB+'/functions/v1/kelola-pengguna',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify(b)}),j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error(j.error||('Error '+r.status));return j}
 const reloadU=async()=>{db.users=(await api('/rest/v1/profiles?select=*&order=nama')).map(u=>({...u,tugas:u.tugas||[]}))};
 async function pu(u,f){try{await api('/rest/v1/profiles?id=eq.'+u.id,{m:'PATCH',b:{[f]:u[f]}});st('Tersimpan ✓')}catch(e){alert(e.message)}}
@@ -221,7 +214,18 @@ function addT(){const u=db.users[+V('tu')],k=V('tk'),m=V('tm');if(!u||!k||!m)ret
 function rmT(ui,i){const u=db.users[ui];tg(u).splice(i,1);pu(u,'tugas');render()}
 async function saveProf(){const n=V('pf_n').trim();if(!n)return alert('Nama tidak boleh kosong.');db.me={nama:n,nip:V('pf_i').trim(),jabatan:V('pf_j').trim(),hp:V('pf_h').trim(),email:V('pf_e').trim(),alamat:V('pf_a').trim()};try{await api('/rest/v1/profil?on_conflict=user_id',{m:'POST',p:'resolution=merge-duplicates',b:{user_id:sess,data:db.me}});alert('Profil disimpan.');render()}catch(e){alert(e.message)}}
 VIEWS.boot=()=>card('Memuat…','<small>Mengambil data dari server…</small>');
-VIEWS.login=()=>`<div style="max-width:380px;margin:30px auto">`+card('Masuk',`<label>Nama pengguna (admin: email)</label><input id="lu" autocomplete="username"><br><br><label>Kata sandi</label><input id="lp" type="password" onkeydown="if(event.key=='Enter')doLogin()"><br><br><button class="b" onclick="doLogin()">Masuk</button><div id="lerr" style="color:#b91c1c;margin-top:8px"></div>`)+'</div>';
+let lr='admin';
+function setLr(r){lr=r;render()}
+async function doLogin(){
+ const now=Date.now();if(now<lock)return $('lerr').textContent='Terlalu banyak percobaan. Coba lagi sekitar 30 detik.';
+ const un=V('lu').trim().toLowerCase(),em=(lr=='admin'||un.includes('@'))?un:un+'@raport.local';
+ $('lerr').textContent='Memeriksa…';
+ try{setS(await tokReq({email:em,password:V('lp')},'password'));await loadAll();
+  if(cu().role!=lr){setS(null);sess=null;snap=null;db=fresh();$('lerr').textContent=lr=='admin'?'Akun ini bukan admin. Gunakan tab Masuk sebagai Pengajar.':'Akun ini adalah admin. Gunakan tab Masuk sebagai Admin.';return}
+  fails=0;login()}
+ catch(e){if(++fails>=5){lock=now+30000;fails=0}setS(null);$('lerr').textContent=e.message=='Failed to fetch'?'Tidak bisa terhubung ke internet.':/invalid/i.test(e.message)?(lr=='admin'?'Email atau kata sandi salah.':'Nama pengguna atau kata sandi salah.'):e.message}
+}
+VIEWS.login=()=>{const a=lr=='admin';return `<div style="max-width:400px;margin:30px auto"><div style="display:flex;gap:6px;margin-bottom:10px"><button class="b${a?'':' g'}" style="flex:1" onclick="setLr('admin')">Masuk sebagai Admin</button><button class="b${a?' g':''}" style="flex:1" onclick="setLr('pengajar')">Masuk sebagai Pengajar</button></div>`+card(a?'Login Admin':'Login Pengajar',`<small>${a?'Akses penuh: data lembaga, siswa, guru, komponen, pengguna, dan semua nilai.':'Akses terbatas: mengisi nilai dan mencetak raport untuk kelas dan mapel yang ditugaskan admin.'}</small><br><br><label>${a?'Email admin':'Nama pengguna'}</label><input id="lu" autocomplete="username"><br><br><label>Kata sandi</label><input id="lp" type="password" onkeydown="if(event.key=='Enter')doLogin()"><br><br><button class="b" onclick="doLogin()">Masuk</button><div id="lerr" style="color:#b91c1c;margin-top:8px"></div>${a?'':'<br><small>Belum punya akun? Minta admin membuatkannya.</small>'}`)+'</div>'};
 VIEWS.akun=()=>{const u=cu(),m=db.me||{},r=u.role=='admin'?'Admin':'Pengajar';return card('Profil Saya',`<small>Nama pengguna: <b>${esc(u.username)}</b> • Peran: ${r}${u.role=='pengajar'?' • Kelas dan mapel diatur oleh admin':''}</small><br><br><div class="row">${fv('Nama lengkap','pf_n',m.nama||u.nama)}${fv('NIP / NIY','pf_i',m.nip||'')}${fv('Jabatan','pf_j',m.jabatan||'')}</div><br><div class="row">${fv('No. HP / WhatsApp','pf_h',m.hp||'')}${fv('Email','pf_e',m.email||'','email')}${fv('Alamat','pf_a',m.alamat||'')}</div><br><button class="b" onclick="saveProf()">Simpan Profil</button> <small>Bisa diubah kapan saja.</small>`)+card('Ganti Kata Sandi',`<div class="row">${fl('Kata sandi lama','po','password')}${fl('Kata sandi baru (min. 6)','pn','password')}${fl('Ulangi kata sandi baru','pn2','password')}</div><br><button class="b" onclick="chPw()">Ganti Kata Sandi</button>`)};
 /* ---------- raport ---------- */
 function rp(s,i){
