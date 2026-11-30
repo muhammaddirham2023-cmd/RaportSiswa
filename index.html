@@ -261,7 +261,7 @@ function render(){
  const u=cu(),mode=boot?'boot':!u?'login':'';
  $('out').style.display=u?'':'none';$('rf').style.display=u?'':'none';
  $('nav').style.display=mode?'none':'';
- if(mode){$('info').textContent=(db.lem.nama||'Aplikasi Raport');$('nav').innerHTML='';$('main').innerHTML=VIEWS[mode]();return}
+ if(mode){$('info').textContent=(db.lem.nama||'Aplikasi Raport')+' • versi 3 (login Admin/Pengajar)';$('nav').innerHTML='';$('main').innerHTML=VIEWS[mode]();return}
  const adm=u.role=='admin',tabs=TABS.filter(t=>t[2].includes(adm?'a':'p')),nm=(db.me&&db.me.nama)||u.nama;
  if(!tabs.some(t=>t[0]==tab))tab=tabs[0][0];
  $('nav').innerHTML=tabs.map(([k,l])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
