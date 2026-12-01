@@ -39,7 +39,7 @@ small{color:#5b6b64}
 }
 </style></head>
 <body>
-<header style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><h1>Aplikasi Raport</h1><div id="info"></div><div id="st" style="font-size:11px"></div></div><div><button class="b g" id="rf" onclick="refresh()" style="display:none">↻ Muat Ulang</button><button class="b g" id="out" onclick="logout()" style="display:none">Keluar</button></div></header>
+<header style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><h1>Aplikasi Raport</h1><div id="info"></div><div id="st" style="font-size:11px"></div><div id="clk" style="font-size:12px;opacity:.9"></div></div><div><button class="b g" id="rf" onclick="refresh()" style="display:none">↻ Muat Ulang</button><button class="b g" id="out" onclick="logout()" style="display:none">Keluar</button></div></header>
 <div id="layout">
 <nav id="nav"></nav>
 <main id="main"></main>
@@ -250,18 +250,17 @@ async function loadAbs(){
 }
 async function setAb(sid,v){try{v?await api('/rest/v1/absen_siswa?on_conflict=tgl,siswa_id',{m:'POST',p:'resolution=merge-duplicates',b:{tgl:ab.tgl,siswa_id:sid,status:v}}):await api('/rest/v1/absen_siswa?tgl=eq.'+ab.tgl+'&siswa_id=eq.'+sid,{m:'DELETE'});st('Absensi tersimpan ✓');loadAbs()}catch(e){alert(e.message)}}
 async function allH(){const b=db.siswa.filter(s=>s.kelas==cur.kelas&&!ab.dm[s.id]).map(s=>({tgl:ab.tgl,siswa_id:s.id,status:'H'}));if(!b.length)return;try{await api('/rest/v1/absen_siswa?on_conflict=tgl,siswa_id',{m:'POST',p:'resolution=merge-duplicates',b});loadAbs()}catch(e){alert(e.message)}}
-VIEWS.ag=()=>{setTimeout(loadAg,0);return card('Kehadiran Pengajar',`<div class="row"><div><label>Tanggal</label><input type="date" value="${ab.tgl}" onchange="ab.tgl=this.value;loadAg()"></div><div><label>Rekap bulan</label><input type="month" value="${ab.bln}" onchange="ab.bln=this.value;loadAg()"></div></div><br><div id="agx">Memuat…</div>`)};
 async function loadAg(){
  const box=$('agx');if(!box)return;
- const us=cu().role=='admin'?db.users.filter(u=>u.role=='pengajar'):[cu()];
+ const pj=cu().role!='admin',us=!pj?db.users.filter(u=>u.role=='pengajar'):[cu()];
  if(!us.length){box.innerHTML='Belum ada pengajar. Tambahkan di menu Pengguna.';return}
  try{
   const [dy,mo]=await Promise.all([api('/rest/v1/absen_guru?select=*&tgl=eq.'+ab.tgl),getAll('/rest/v1/absen_guru?select=user_id,status&tgl=gte.'+ab.bln+'-01&tgl=lt.'+mnext(ab.bln))]);
   const dm=Object.fromEntries(dy.map(r=>[r.user_id,r]));
-  box.innerHTML=`<div class="sc"><table class="t"><tr><th>Nama</th><th>Status ${ab.tgl}</th><th>Jam</th><th>Catatan</th></tr>${us.map(u=>{const r=dm[u.id]||{};return `<tr><td style="padding:4px 6px">${esc(u.nama)}</td><td><select id="gs_${u.id}" onchange="setAg('${u.id}')">${stOpt(r.status)}</select></td><td><input type="time" id="gj_${u.id}" value="${esc(r.jam||'')}" onchange="setAg('${u.id}')"></td><td><input id="gc_${u.id}" value="${esc(r.catatan||'')}" onchange="setAg('${u.id}')"></td></tr>`}).join('')}</table></div><h2 style="margin-top:14px">Rekap ${ab.bln}</h2>`+rkTbl(us,cnt(mo,'user_id'));
+  box.innerHTML=`<div class="sc"><table class="t"><tr><th>Nama</th><th>Status ${ab.tgl}</th><th>Jam</th><th>Catatan</th></tr>${us.map(u=>{const r=dm[u.id]||{};return `<tr><td style="padding:4px 6px">${esc(u.nama)}</td><td><select id="gs_${u.id}" onchange="setAg('${u.id}')">${stOpt(r.status)}</select></td><td><input type="time" id="gj_${u.id}" value="${esc(r.jam||'')}" ${pj?'readonly':''} onchange="setAg('${u.id}')"></td><td><input id="gc_${u.id}" value="${esc(r.catatan||'')}" onchange="setAg('${u.id}')"></td></tr>`}).join('')}</table></div><h2 style="margin-top:14px">Rekap ${ab.bln}</h2>`+rkTbl(us,cnt(mo,'user_id'));
  }catch(e){box.innerHTML='<span style="color:#b91c1c">'+esc(e.message)+'</span>'}
 }
-async function setAg(uid){const s=$('gs_'+uid).value;try{s?await api('/rest/v1/absen_guru?on_conflict=tgl,user_id',{m:'POST',p:'resolution=merge-duplicates',b:{tgl:ab.tgl,user_id:uid,status:s,jam:$('gj_'+uid).value,catatan:$('gc_'+uid).value}}):await api('/rest/v1/absen_guru?tgl=eq.'+ab.tgl+'&user_id=eq.'+uid,{m:'DELETE'});st('Tersimpan ✓');loadAg()}catch(e){alert(e.message)}}
+async function setAg(uid){const s=$('gs_'+uid).value;if(s&&!$('gj_'+uid).value&&ab.tgl==today())$('gj_'+uid).value=nowT();try{s?await api('/rest/v1/absen_guru?on_conflict=tgl,user_id',{m:'POST',p:'resolution=merge-duplicates',b:{tgl:ab.tgl,user_id:uid,status:s,jam:$('gj_'+uid).value,catatan:$('gc_'+uid).value}}):await api('/rest/v1/absen_guru?tgl=eq.'+ab.tgl+'&user_id=eq.'+uid,{m:'DELETE'});st('Tersimpan ✓');loadAg()}catch(e){alert(e.message)}}
 function pickFoto(el){const f=el.files[0];if(!f)return;const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,160/Math.max(im.width,im.height));c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);db.me.foto=c.toDataURL('image/jpeg',.7);$('pf_img').src=db.me.foto};im.src=URL.createObjectURL(f)}
 function delFoto(){db.me.foto='';$('pf_img').src=NOFOTO}
 const NOFOTO='data:image/gif;base64,R0lGODlhAQABAAAAACw=';
@@ -297,6 +296,12 @@ async function loadDash(){
   if(g){const us=db.users.filter(u=>u.role=='pengajar'),rows=await getAll('/rest/v1/absen_guru?select=user_id,status&tgl=eq.'+today()),m=Object.fromEntries(rows.map(r=>[r.user_id,r.status])),cc={H:0,S:0,I:0,A:0};rows.forEach(r=>{if(cc[r.status]!==undefined)cc[r.status]++});const bl=us.filter(u=>!m[u.id]).map(u=>esc(u.nama));g.innerHTML=`<p>Hadir <b>${cc.H}</b> • Sakit <b>${cc.S}</b> • Izin <b>${cc.I}</b> • Alpa <b>${cc.A}</b> • Belum absen <b>${bl.length}</b>${bl.length?': <small>'+bl.join(', ')+'</small>':''}</p>`}
  }catch(e){a.innerHTML='<span style="color:#b91c1c">'+esc(e.message)+'</span>'}
 }
+/* ---------- jam real time ---------- */
+const nowT=()=>new Date().toLocaleTimeString('sv-SE',{hour:'2-digit',minute:'2-digit'});
+function tick(){const d=new Date(),e=$('clk');if(e)e.textContent=d.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' • '+d.toLocaleTimeString('sv-SE');const c=$('clk2');if(c)c.textContent=d.toLocaleTimeString('sv-SE')}
+setInterval(tick,1000);tick();
+async function absenNow(){const t=today(),jam=nowT();try{const ex=await api('/rest/v1/absen_guru?select=jam,status&tgl=eq.'+t+'&user_id=eq.'+sess);if(ex[0]&&ex[0].status=='H')return alert('Anda sudah absen hari ini pukul '+(ex[0].jam||'-')+'.');await api('/rest/v1/absen_guru?on_conflict=tgl,user_id',{m:'POST',p:'resolution=merge-duplicates',b:{tgl:t,user_id:sess,status:'H',jam}});st('Absen tersimpan ✓ '+jam);ab.tgl=t;loadAg()}catch(e){alert(e.message)}}
+VIEWS.ag=()=>{const pj=cu().role!='admin';if(pj)ab.tgl=today();setTimeout(loadAg,0);return card('Kehadiran Pengajar',`${pj?`<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><div style="font-size:26px;font-weight:700" id="clk2">${new Date().toLocaleTimeString('sv-SE')}</div><button class="b" onclick="absenNow()">Absen Hadir Sekarang</button><small>Jam diambil otomatis dari jam perangkat saat ini.</small></div>`:''}<div class="row"><div><label>Tanggal</label><input type="date" value="${ab.tgl}" ${pj?'disabled':''} onchange="ab.tgl=this.value;loadAg()"></div><div><label>Rekap bulan</label><input type="month" value="${ab.bln}" onchange="ab.bln=this.value;loadAg()"></div></div><br><div id="agx">Memuat…</div>`)};
 /* ---------- raport ---------- */
 function rp(s,i){
  const l=db.lem,n=db.nilai[ak()+s.id]||{},w=db.guru.find(x=>x.wali&&x.wali==s.kelas)||{},td='border:1px solid #000;padding:4px;';
@@ -331,7 +336,7 @@ function render(){
  const u=cu(),mode=boot?'boot':!u?'login':'';
  $('out').style.display=u?'':'none';$('rf').style.display=u?'':'none';
  $('nav').style.display=mode?'none':'';
- if(mode){$('info').textContent=(db.lem.nama||'Aplikasi Raport')+' • versi 6 (guru otomatis)';$('nav').innerHTML='';$('main').innerHTML=VIEWS[mode]();return}
+ if(mode){$('info').textContent=(db.lem.nama||'Aplikasi Raport')+' • versi 7 (jam real time)';$('nav').innerHTML='';$('main').innerHTML=VIEWS[mode]();return}
  const adm=u.role=='admin',tabs=TABS.filter(t=>t[2].includes(adm?'a':'p')),nm=(db.me&&db.me.nama)||u.nama;
  if(!tabs.some(t=>t[0]==tab))tab=tabs[0][0];
  $('nav').innerHTML=tabs.map(([k,l])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')">${IC(k)}${l}</button>`).join('');
