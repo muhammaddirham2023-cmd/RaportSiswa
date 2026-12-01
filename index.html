@@ -31,7 +31,12 @@ input,select,textarea{font:inherit;padding:6px;border:1px solid #b9c5be;border-r
 label{display:block;font-size:12px;color:#51605a;margin-bottom:2px}
 small{color:#5b6b64}
 #paper{background:#fff;border:1px solid #c8d2cc;padding:8px;margin-top:10px;overflow-x:auto}
+#toasts{position:fixed;top:10px;right:10px;left:10px;z-index:9999;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none}
+.toast{pointer-events:auto;background:#14532d;color:#fff;border-left:6px solid #facc15;border-radius:8px;padding:12px 14px;max-width:420px;width:100%;box-shadow:0 6px 20px rgba(0,0,0,.3);animation:tin .25s}
+.toast b{display:block;font-size:15px;margin-bottom:2px}
+@keyframes tin{from{transform:translateY(-12px);opacity:0}to{transform:none;opacity:1}}
 @media print{
+ #toasts{display:none!important}
  header,nav,.noprint{display:none!important}
  body{background:#fff}#layout{display:block}main{padding:0;max-width:none}
  .card{border:0;padding:0;margin:0}#paper{border:0;padding:0}
@@ -39,6 +44,7 @@ small{color:#5b6b64}
 }
 </style></head>
 <body>
+<div id="toasts"></div>
 <header style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><h1>Aplikasi Raport</h1><div id="info"></div><div id="st" style="font-size:11px"></div><div id="clk" style="font-size:12px;opacity:.9"></div></div><div><button class="b g" id="rf" onclick="refresh()" style="display:none">↻ Muat Ulang</button><button class="b g" id="out" onclick="logout()" style="display:none">Keluar</button></div></header>
 <div id="layout">
 <nav id="nav"></nav>
@@ -55,11 +61,11 @@ const TPL={
  'Pondok Pesantren':[...g('Diniyah',["Al-Qur'an / Tahfidz",'Tajwid','Fiqih','Akidah Akhlak','Nahwu','Shorof','Hadits','Bahasa Arab']),...g('Umum',['Bahasa Indonesia','Matematika','Bahasa Inggris']),...g('Akhlak dan Ibadah',['Kedisiplinan','Ibadah','Akhlak'])]
 };
 const PA={'TK':[85,70,55]};
-const TABS=[['dash','Dashboard','ap'],['lembaga','Profil Lembaga','a'],['tahun','Tahun & Semester','a'],['siswa','Siswa/Santri','a'],['guru','Guru/Ustadz','a'],['komp','Komponen Penilaian','a'],['nilai','Isi Nilai','ap'],['absensi','Absensi','ap'],['cetak','Cetak Raport','ap'],['ag','Kehadiran Pengajar','ap'],['pengguna','Pengguna','a'],['akun','Profil Saya','ap']];
+const TABS=[['dash','Dashboard','ap'],['lembaga','Profil Lembaga','a'],['tahun','Tahun & Semester','a'],['siswa','Siswa/Santri','a'],['guru','Guru/Ustadz','a'],['komp','Komponen Penilaian','a'],['jadwal','Jadwal Pelajaran','ap'],['nilai','Isi Nilai','ap'],['absensi','Absensi','ap'],['cetak','Cetak Raport','ap'],['ag','Kehadiran Pengajar','ap'],['pengguna','Pengguna','a'],['akun','Profil Saya','ap']];
 const uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const mk=j=>TPL[j].map(([nama,kelompok])=>({id:uid(),nama,kelompok}));
-function fresh(){return{lem:{nama:'',alamat:'',kota:'',kepsek:'',nip:'',jenjang:'SD',pa:90,pb:80,pc:70},tahun:[{id:'t1',nama:'2026/2027'}],akt:{t:'t1',s:'Ganjil'},siswa:[],guru:[],komp:mk('SD'),nilai:{},users:[],me:{}}}
+function fresh(){return{lem:{nama:'',alamat:'',kota:'',kepsek:'',nip:'',jenjang:'SD',pa:90,pb:80,pc:70},tahun:[{id:'t1',nama:'2026/2027'}],akt:{t:'t1',s:'Ganjil'},siswa:[],guru:[],komp:mk('SD'),nilai:{},users:[],me:{},jadwal:[]}}
 let db=fresh(),tab='lembaga',cur={kelas:''};
 const J=()=>db.lem.jenjang,pondok=()=>J()=='Pondok Pesantren';
 const labS=()=>pondok()?'Santri':J()=='TK'?'Anak':'Siswa';
@@ -127,9 +133,9 @@ function dl(name,type,data){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();
 }
 function cetak(){window.Android?Android.printPage():window.print()}
-function backup(){dl('cadangan-raport.json','application/json',JSON.stringify({...db,users:[],me:{}}))}
+function backup(){dl('cadangan-raport.json','application/json',JSON.stringify({...db,users:[],me:{},jadwal:[]}))}
 function go(k){tab=k;render()}
-function restore(el){const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.lem||!d.siswa)throw 0;if(!confirm('Data di server akan diganti dengan isi cadangan ini. Lanjutkan?'))return;d.users=db.users;d.me=db.me;db=d;snap={cfg:'',siswa:{},guru:{},nl:{}};save();render()}catch(e){alert('File cadangan tidak valid.')}};r.readAsText(f)}
+function restore(el){const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.lem||!d.siswa)throw 0;if(!confirm('Data di server akan diganti dengan isi cadangan ini. Lanjutkan?'))return;d.users=db.users;d.me=db.me;d.jadwal=db.jadwal;db=d;snap={cfg:'',siswa:{},guru:{},nl:{}};save();render()}catch(e){alert('File cadangan tidak valid.')}};r.readAsText(f)}
 
 /* ---------- login & hak akses ---------- */
 let fails=0,lock=0;
@@ -191,17 +197,17 @@ async function loadAll(){
  st('Memuat data…');
  const me=(await api('/rest/v1/profiles?select=*&id=eq.'+S.uid))[0];
  if(!me)throw new Error('Akun ini belum punya profil. Hubungi admin.');
- const [cfg,siswa,guru,users,prof,nl]=await Promise.all([api('/rest/v1/settings?select=data&id=eq.1'),getAll('/rest/v1/siswa?select=*&order=id'),api('/rest/v1/guru?select=*'),api('/rest/v1/profiles?select=*&order=nama'),api('/rest/v1/profil?select=data&user_id=eq.'+S.uid),getAll('/rest/v1/nilai?select=*&order=siswa_id')]);
+ const [cfg,siswa,guru,users,prof,nl,jw]=await Promise.all([api('/rest/v1/settings?select=data&id=eq.1'),getAll('/rest/v1/siswa?select=*&order=id'),api('/rest/v1/guru?select=*'),api('/rest/v1/profiles?select=*&order=nama'),api('/rest/v1/profil?select=data&user_id=eq.'+S.uid),getAll('/rest/v1/nilai?select=*&order=siswa_id'),api('/rest/v1/jadwal?select=*&order=hari,mulai').catch(()=>[])]);
  const cd=(cfg[0]||{}).data||{},d=Object.assign(fresh(),cd);
- d.siswa=siswa.sort((a,b)=>a.nama.localeCompare(b.nama));d.guru=guru;d.users=users.map(u=>({...u,tugas:u.tugas||[]}));d.me=(prof[0]||{}).data||{};
+ d.siswa=siswa.sort((a,b)=>a.nama.localeCompare(b.nama));d.guru=guru;d.users=users.map(u=>({...u,tugas:u.tugas||[]}));d.me=(prof[0]||{}).data||{};d.jadwal=Array.isArray(jw)?jw:[];
  d.nilai={};nl.forEach(r=>{const k=r.tahun_id+'|'+r.semester+'|'+r.siswa_id;(d.nilai[k]=d.nilai[k]||{})[r.komp_id]=r.nilai});
  db=d;sess=me.id;takeSnap();syncGuru();
  if(me.role=='admin'&&!Object.keys(cd).length){snap.cfg='';save()}
  st('Data dimuat');
 }
 async function refresh(){try{await flush();await loadAll();render()}catch(e){st(e.message,true)}}
-function login(){tab='dash';render()}
-function logout(){setS(null);sess=null;snap=null;db=fresh();render()}
+function login(){tab='dash';render();startNotif()}
+function logout(){stopNotif();setS(null);sess=null;snap=null;db=fresh();render()}
 async function kelola(b){const t=await tok(),r=await fetch(SB+'/functions/v1/kelola-pengguna',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify(b)}),j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error(j.error||('Error '+r.status));return j}
 const reloadU=async()=>{db.users=(await api('/rest/v1/profiles?select=*&order=nama')).map(u=>({...u,tugas:u.tugas||[]}))};
 async function pu(u,f){try{await api('/rest/v1/profiles?id=eq.'+u.id,{m:'PATCH',b:{[f]:u[f]}});st('Tersimpan ✓')}catch(e){alert(e.message)}}
@@ -209,7 +215,7 @@ function uu(i,f,v){const u=db.users[i];if(f=='role'&&u.role=='admin'&&v!='admin'
 const jab=()=>pondok()?'Ustadz/Ustadzah':'Guru';
 function guruRow(u,nip){return{id:u.id,nama:u.nama,nip:nip||'',jabatan:jab(),wali:''}}
 function syncGuru(){if(!cu()||cu().role!='admin')return;const m=db.users.filter(u=>u.role=='pengajar'&&!db.guru.some(g=>g.id==u.id));if(m.length){m.forEach(u=>db.guru.push(guruRow(u)));save()}}
-async function delU(i){const u=db.users[i];if(u.id==sess)return alert('Akun yang sedang dipakai tidak bisa dihapus.');if(u.role=='admin'&&admins()<2)return alert('Harus ada minimal satu admin.');if(!confirm('Hapus pengguna '+u.nama+'? Data guru terkait ikut dihapus.'))return;try{await kelola({action:'delete',user_id:u.id});const gi=db.guru.findIndex(x=>x.id==u.id);if(gi>=0){db.guru.splice(gi,1);save()}await reloadU();render()}catch(e){alert(e.message)}}
+async function delU(i){const u=db.users[i];if(u.id==sess)return alert('Akun yang sedang dipakai tidak bisa dihapus.');if(u.role=='admin'&&admins()<2)return alert('Harus ada minimal satu admin.');if(!confirm('Hapus pengguna '+u.nama+'? Data guru terkait ikut dihapus.'))return;try{await kelola({action:'delete',user_id:u.id});db.jadwal=db.jadwal.filter(j=>j.user_id!=u.id);const gi=db.guru.findIndex(x=>x.id==u.id);if(gi>=0){db.guru.splice(gi,1);save()}await reloadU();render()}catch(e){alert(e.message)}}
 async function addU(){const n=V('an'),un=V('au').trim().toLowerCase(),p=V('apw'),r=V('ar');if(!n.trim()||!un)return alert('Nama dan nama pengguna wajib diisi.');if(p.length<6)return alert('Kata sandi minimal 6 karakter.');try{const j=await kelola({action:'create',nama:n,username:un,password:p,role:r,kelas:V('ak')});await reloadU();if(r=='pengajar'){db.guru.push(guruRow({id:j.id,nama:n.trim()},V('anip').trim()));save()}alert('Pengguna ditambahkan'+(r=='pengajar'?' dan otomatis masuk ke data Guru/Ustadz.':'.'));render()}catch(e){alert(e.message)}}
 async function resetPw(){const p=V('rpw'),u=db.users[+V('rpu')];if(!u)return;if(p.length<6)return alert('Kata sandi minimal 6 karakter.');try{await kelola({action:'reset',user_id:u.id,password:p});alert('Kata sandi '+u.nama+' diperbarui.');render()}catch(e){alert(e.message)}}
 async function chPw(){const p=V('pn');if(p.length<6)return alert('Kata sandi baru minimal 6 karakter.');if(p!=V('pn2'))return alert('Kata sandi baru tidak sama.');try{await tokReq({email:S.em,password:V('po')},'password')}catch(e){return alert('Kata sandi lama salah.')}try{await api('/auth/v1/user',{m:'PUT',b:{password:p}});alert('Kata sandi diganti.');render()}catch(e){alert(e.message)}}
@@ -280,6 +286,7 @@ VIEWS.dash=()=>{
  const kc=adm?db.komp.length:db.komp.filter(c=>ks.some(k=>canEdit(k,c.id))).length;
  setTimeout(loadDash,0);
  return card('Dashboard',`<small>Selamat datang, ${esc((db.me&&db.me.nama)||u.nama)} • ${esc(tahunNama())} semester ${db.akt.s} • ${today()}</small><br><br><div class="row">${kpi(n,adm?'Siswa/Santri':'Siswa di kelas saya')}${kpi(ks.length,'Kelas')}${adm?kpi(db.users.filter(x=>x.role=='pengajar').length,'Pengajar'):''}${kpi(kc,adm?'Komponen penilaian':'Mapel yang saya ajar')}</div>`)
+ +(adm?'':card('Jadwal Mengajar Hari Ini',jadwalHariIniHtml()))
  +card('Absensi Siswa Hari Ini',`<div id="dsa">Memuat…</div><br><button class="b" onclick="go('absensi')">Isi Absensi</button>`)
  +(adm?card('Kehadiran Pengajar Hari Ini',`<div id="dsg">Memuat…</div><br><button class="b" onclick="go('ag')">Lihat Kehadiran</button>`):'')
  +card('Kelengkapan Nilai (periode aktif)',ks.length?`<div class="sc"><table class="t"><tr><th>Kelas</th><th>Terisi</th><th>Progres</th></tr>${ks.map(k=>{const l=lengkap(k);return `<tr><td style="padding:4px 6px">${esc(k)}</td><td style="padding:4px 6px">${l.fil}/${l.tot}</td><td style="padding:4px 6px">${bar(l.p)} <small>${l.p}%</small></td></tr>`}).join('')}</table></div><br><button class="b" onclick="go('nilai')">Isi Nilai</button>`:'Belum ada kelas atau penugasan.')
@@ -310,6 +317,119 @@ VIEWS.komp=()=>{
  const rows=db.komp.map((c,i)=>`<tr><td style="text-align:center">${i+1}</td><td><input value="${esc(c.nama)}" onchange="upd('komp',${i},'nama',this.value)"></td><td><select onchange="setKP(${i},this.value)">${opt(c.pengajar||'')}</select></td><td><button class="b r" onclick="del('komp',${i})" title="Hapus">✕</button></td></tr>`).join('');
  return card('Komponen Penilaian',`<div class="sc"><table class="t"><tr><th>No</th><th>Mata Pelajaran / Komponen</th><th>Pengajar</th><th></th></tr>${rows}</table></div><button class="b" onclick="add('komp')">+ Tambah mata pelajaran</button> <button class="b g" onclick="loadTpl()">Muat contoh komponen ${esc(J())}</button><br><small>Admin menentukan daftar mata pelajaran dan pengajar pengampunya. Pengajar yang dipilih otomatis boleh mengisi nilai mapel itu di semua kelas, termasuk kelas yang baru ditambahkan. Pembatasan per kelas tetap bisa diatur di menu Pengguna > Penugasan Mengajar. Memuat contoh akan mengganti seluruh daftar, dan pengajar perlu dipilih ulang.</small>`)};
 function setKP(i,v){const c=db.komp[i];c.pengajar=v;db.users.forEach(u=>{const t=tg(u),n=t.filter(x=>!(x.m==c.id&&x.k=='*'));if(n.length!=t.length){u.tugas=n;pu(u,'tugas')}});if(v){const u=db.users.find(x=>x.id==v);if(u){tg(u).push({k:'*',m:c.id});pu(u,'tugas')}}save();st('Pengajar mapel disimpan')}
+/* ---------- jadwal pelajaran & notifikasi ---------- */
+ICO.jadwal='<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M12 13v3l2 1"/>';
+const HARI=['','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'];
+function hariIni(){const d=new Date().getDay();return d||7}
+function nowMin(){const d=new Date();return d.getHours()*60+d.getMinutes()}
+const toMin=t=>{const[h,m]=String(t||'0:0').split(':').map(Number);return h*60+(m||0)};
+let nt={snd:true,seen:{},iv:null,ac:null},jf='';
+try{const x=JSON.parse(localStorage.getItem('raportApp.nt'));if(x){nt.snd=x.snd!==false;nt.seen=x.seen||{}}}catch(e){}
+const ntSave=()=>{try{localStorage.setItem('raportApp.nt',JSON.stringify({snd:nt.snd,seen:nt.seen}))}catch(e){}};
+const sortJ=()=>db.jadwal.sort((a,b)=>a.hari-b.hari||String(a.mulai).localeCompare(b.mulai)||String(a.kelas).localeCompare(b.kelas));
+const myJ=()=>{const u=cu();return u?db.jadwal.filter(j=>j.user_id==u.id):[]};
+const todayJ=()=>myJ().filter(j=>j.hari==hariIni()).sort((a,b)=>String(a.mulai).localeCompare(b.mulai));
+const kn=id=>(db.komp.find(c=>c.id==id)||{}).nama||'Mapel';
+const unm=id=>(db.users.find(u=>u.id==id)||{}).nama||'?';
+const jdesc=j=>kn(j.komp_id)+' • Kelas '+j.kelas+(j.ruang?' • '+j.ruang:'');
+const sigJ=()=>JSON.stringify(myJ().map(j=>[j.id,j.hari,j.mulai,j.selesai,j.kelas,j.komp_id,j.ruang]).sort());
+
+function toast(t,b){const w=$('toasts');if(!w)return;const d=document.createElement('div');d.className='toast';d.innerHTML='<b>'+esc(t)+'</b>'+esc(b)+'<br><button class="b g" onclick="this.parentNode.remove()">Tutup</button>';w.appendChild(d);setTimeout(()=>{try{d.remove()}catch(e){}},60000)}
+function unlockAudio(){try{nt.ac=nt.ac||new (window.AudioContext||window.webkitAudioContext)();if(nt.ac.state=='suspended')nt.ac.resume()}catch(e){}}
+function beep(){
+ if(nt.snd){try{unlockAudio();const a=nt.ac,o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.type='sine';o.frequency.value=880;g.gain.setValueAtTime(.0001,a.currentTime);g.gain.exponentialRampToValueAtTime(.3,a.currentTime+.03);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+.9);o.start();o.stop(a.currentTime+.95)}catch(e){}}
+ try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
+}
+function notif(title,body,key){
+ toast(title,body);beep();
+ if('Notification' in window&&Notification.permission=='granted'){try{new Notification(title,{body,tag:key||title})}catch(e){}}
+}
+function checkRem(){
+ const u=cu();if(!u||u.role!='pengajar')return;
+ const d0=today(),n=nowMin();let ch=false;
+ todayJ().forEach(j=>{const s=toMin(j.mulai),e=toMin(j.selesai);
+  [['p',s-10,s,'Pelajaran dimulai 10 menit lagi'],['s',s,Math.min(e,s+10),'Pelajaran dimulai sekarang']].forEach(([t,a,b,ttl])=>{
+   const k=d0+'|'+j.id+'|'+t;
+   if(n>=a&&n<b&&!nt.seen[k]){nt.seen[k]=1;ch=true;notif(ttl,jdesc(j)+' • '+j.mulai+'–'+j.selesai,k)}
+  })});
+ Object.keys(nt.seen).forEach(k=>{if(!k.startsWith(d0)){delete nt.seen[k];ch=true}});
+ if(ch)ntSave();
+}
+async function pollJ(){
+ const u=cu();if(!u||u.role!='pengajar')return;
+ try{
+  const rows=await api('/rest/v1/jadwal?select=*&order=hari,mulai');if(!Array.isArray(rows))return;
+  const old=myJ(),before=sigJ();db.jadwal=rows;
+  if(sigJ()==before)return;
+  const mine=myJ(),oid=Object.fromEntries(old.map(j=>[j.id,JSON.stringify(j)])),nid=new Set(mine.map(j=>j.id));
+  const add=mine.filter(j=>!oid[j.id]),chg=mine.filter(j=>oid[j.id]&&oid[j.id]!=JSON.stringify(j)),del=old.filter(j=>!nid.has(j.id));
+  const f=j=>HARI[j.hari]+' '+j.mulai+'–'+j.selesai+' '+jdesc(j);
+  const msg=[...add.map(j=>'Baru: '+f(j)),...chg.map(j=>'Diubah: '+f(j)),...del.map(j=>'Dihapus: '+f(j))].slice(0,4).join('\n');
+  notif('Jadwal mengajarmu diperbarui',msg,'upd'+Date.now());
+  if(tab=='jadwal'||tab=='dash')render();
+ }catch(e){}
+}
+function startNotif(){
+ stopNotif();const u=cu();if(!u||u.role!='pengajar')return;
+ document.addEventListener('click',unlockAudio,{once:true});
+ const k=today()+'|ring',L=todayJ();
+ if(L.length&&!nt.seen[k]){nt.seen[k]=1;ntSave();notif('Jadwal mengajar hari ini',L.map(j=>j.mulai+' '+jdesc(j)).join('\n'),k)}
+ checkRem();nt.iv=setInterval(()=>{checkRem();pollJ()},20000);
+}
+function stopNotif(){if(nt.iv){clearInterval(nt.iv);nt.iv=null}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&nt.iv){checkRem();pollJ()}});
+function askNotif(){if(!('Notification' in window))return alert('Perangkat ini tidak mendukung notifikasi sistem. Pengingat tetap tampil di dalam aplikasi.');Notification.requestPermission().then(()=>render()).catch(()=>render())}
+function testNotif(){notif('Tes notifikasi','Jika kamu melihat ini, pengingat jadwal berfungsi.','tes')}
+function toggleSnd(){nt.snd=!nt.snd;ntSave();render()}
+
+function statusJ(){
+ const L=todayJ(),n=nowMin();if(!L.length)return 'Tidak ada jadwal mengajar hari ini.';
+ const c=L.find(j=>n>=toMin(j.mulai)&&n<toMin(j.selesai));
+ if(c)return '<b>Sedang berlangsung:</b> '+esc(jdesc(c))+' (sampai '+esc(c.selesai)+')';
+ const x=L.find(j=>toMin(j.mulai)>n);
+ if(x){const d=toMin(x.mulai)-n;return '<b>Berikutnya:</b> '+esc(jdesc(x))+' pukul '+esc(x.mulai)+' ('+(d>=60?Math.floor(d/60)+' jam ':'')+(d%60)+' menit lagi)'}
+ return 'Semua jadwal mengajar hari ini sudah selesai.';
+}
+function jadwalHariIniHtml(){
+ const L=todayJ(),n=nowMin();
+ return '<p>'+statusJ()+'</p>'+(L.length?'<div class="sc"><table class="t"><tr><th>Jam</th><th>Mapel</th><th>Kelas</th><th>Ruang</th></tr>'+L.map(j=>'<tr style="'+(toMin(j.selesai)<=n?'color:#94a3b8':'')+'"><td style="padding:4px 6px;white-space:nowrap">'+esc(j.mulai)+'–'+esc(j.selesai)+'</td><td style="padding:4px 6px">'+esc(kn(j.komp_id))+'</td><td style="padding:4px 6px">'+esc(j.kelas)+'</td><td style="padding:4px 6px">'+esc(j.ruang)+'</td></tr>').join('')+'</table></div>':'')+'<button class="b" onclick="go(\'jadwal\')">Lihat Jadwal Saya</button>';
+}
+function jadwalGuru(){
+ const L=myJ(),hi=hariIni(),pm='Notification' in window?Notification.permission:'x';
+ const pl={granted:'diizinkan',denied:'ditolak (ubah di pengaturan perangkat)',default:'belum diminta',x:'tidak didukung di perangkat ini (pengingat tetap tampil di dalam aplikasi)'}[pm]||pm;
+ const rows=[1,2,3,4,5,6,7].flatMap(h=>L.filter(j=>j.hari==h).sort((a,b)=>String(a.mulai).localeCompare(b.mulai)).map(j=>'<tr style="'+(h==hi?'background:#e3efe7':'')+'"><td style="padding:4px 6px">'+HARI[h]+(h==hi?' <small>(hari ini)</small>':'')+'</td><td style="padding:4px 6px;white-space:nowrap">'+esc(j.mulai)+'–'+esc(j.selesai)+'</td><td style="padding:4px 6px">'+esc(kn(j.komp_id))+'</td><td style="padding:4px 6px">'+esc(j.kelas)+'</td><td style="padding:4px 6px">'+esc(j.ruang)+'</td></tr>')).join('');
+ return card('Notifikasi Jadwal','<p>'+statusJ()+'</p><small>Kamu mendapat pengingat 10 menit sebelum dan saat pelajaran dimulai, serta pemberitahuan langsung jika admin menambah, mengubah, atau menghapus jadwalmu. Pengingat berjalan selama aplikasi terbuka.</small><br><br><button class="b" onclick="askNotif()">Aktifkan notifikasi perangkat</button><button class="b g" onclick="testNotif()">Tes notifikasi</button><button class="b g" onclick="toggleSnd()">Bunyi: '+(nt.snd?'Hidup':'Mati')+'</button><br><small>Izin notifikasi perangkat: '+esc(pl)+'</small>')
+  +card('Jadwal Mengajar Saya',L.length?'<div class="sc"><table class="t"><tr><th>Hari</th><th>Jam</th><th>Mapel</th><th>Kelas</th><th>Ruang</th></tr>'+rows+'</table></div>':'Belum ada jadwal untukmu. Admin yang mengisinya.');
+}
+function sugPj(){const c=db.komp.find(x=>x.id==V('jmp'));if(c&&c.pengajar&&db.users.some(u=>u.id==c.pengajar))$('jp').value=c.pengajar}
+function ditugaskan(u,k,m){const t=tg(u);return !t.length||t.some(x=>(x.k==k||x.k=='*')&&x.m==m)}
+async function addJadwal(){
+ const h=+V('jh'),m1=V('jm'),m2=V('js'),k=V('jk'),m=V('jmp'),uid0=V('jp'),r=V('jr').trim();
+ if(!m1||!m2||!k||!m||!uid0)return alert('Lengkapi hari, jam mulai, jam selesai, kelas, mapel, dan pengajar.');
+ if(m1>=m2)return alert('Jam selesai harus setelah jam mulai.');
+ const bu=db.jadwal.find(j=>j.hari==h&&m1<j.selesai&&m2>j.mulai&&j.user_id==uid0);
+ if(bu)return alert(unm(uid0)+' sudah punya jadwal yang bertabrakan: '+bu.mulai+'–'+bu.selesai+' '+kn(bu.komp_id)+' kelas '+bu.kelas+'.');
+ const bk=db.jadwal.find(j=>j.hari==h&&m1<j.selesai&&m2>j.mulai&&j.kelas==k);
+ if(bk)return alert('Kelas '+k+' sudah punya jadwal yang bertabrakan: '+bk.mulai+'–'+bk.selesai+' '+kn(bk.komp_id)+' ('+unm(bk.user_id)+').');
+ const pu0=db.users.find(u=>u.id==uid0);
+ if(pu0&&!ditugaskan(pu0,k,m)&&!confirm(pu0.nama+' belum ditugaskan mengajar '+kn(m)+' di kelas '+k+'. Tetap simpan jadwal ini?'))return;
+ const row={id:uid(),hari:h,mulai:m1,selesai:m2,kelas:k,komp_id:m,user_id:uid0,ruang:r};
+ try{await api('/rest/v1/jadwal',{m:'POST',p:'return=minimal',b:row});db.jadwal.push(row);sortJ();st('Jadwal tersimpan ✓');render()}catch(e){alert(e.message)}
+}
+async function delJadwal(id){
+ if(!confirm('Hapus jadwal ini? Pengajar yang bersangkutan akan mendapat pemberitahuan.'))return;
+ try{await api('/rest/v1/jadwal?id=eq.'+encodeURIComponent(id),{m:'DELETE'});db.jadwal=db.jadwal.filter(j=>j.id!=id);render()}catch(e){alert(e.message)}
+}
+function jadwalAdmin(){
+ const ps=db.users.filter(u=>u.role=='pengajar'),ks=kls(),o=(a)=>a.map(([v,l])=>'<option value="'+esc(v)+'">'+esc(l)+'</option>').join('');
+ if(!ps.length||!ks.length||!db.komp.length)return card('Jadwal Pelajaran','<small>Isi dulu data siswa (beserta kelas), komponen penilaian, dan tambahkan pengguna berperan Pengajar.</small>');
+ const L=db.jadwal.filter(j=>!jf||j.user_id==jf);
+ const rows=L.map(j=>'<tr><td style="padding:4px 6px">'+HARI[j.hari]+'</td><td style="padding:4px 6px;white-space:nowrap">'+esc(j.mulai)+'–'+esc(j.selesai)+'</td><td style="padding:4px 6px">'+esc(j.kelas)+'</td><td style="padding:4px 6px">'+esc(kn(j.komp_id))+'</td><td style="padding:4px 6px">'+esc(unm(j.user_id))+'</td><td style="padding:4px 6px">'+esc(j.ruang)+'</td><td><button class="b r" onclick="delJadwal(\''+j.id+'\')">✕</button></td></tr>').join('');
+ return card('Tambah Jadwal Pelajaran','<div class="row"><div><label>Hari</label><select id="jh">'+o([1,2,3,4,5,6,7].map(h=>[h,HARI[h]]))+'</select></div><div><label>Jam mulai</label><input id="jm" type="time"></div><div><label>Jam selesai</label><input id="js" type="time"></div></div><br><div class="row"><div><label>Kelas</label><select id="jk">'+o(ks.map(k=>[k,k]))+'</select></div><div><label>Mata pelajaran</label><select id="jmp" onchange="sugPj()">'+o(db.komp.map(c=>[c.id,c.nama]))+'</select></div><div><label>Pengajar</label><select id="jp">'+o(ps.map(u=>[u.id,u.nama]))+'</select></div><div><label>Ruang (opsional)</label><input id="jr"></div></div><br><button class="b" onclick="addJadwal()">+ Tambah Jadwal</button><br><small>Pengajar yang bersangkutan langsung mendapat pemberitahuan dan pengingat otomatis di hari mengajarnya. Jadwal yang bertabrakan (pengajar atau kelas yang sama pada jam beririsan) akan ditolak.</small>')
+  +card('Daftar Jadwal','<div class="row"><div><label>Tampilkan pengajar</label><select onchange="jf=this.value;render()"><option value="">(Semua)</option>'+ps.map(u=>'<option value="'+u.id+'"'+(u.id==jf?' selected':'')+'>'+esc(u.nama)+'</option>').join('')+'</select></div><div></div></div><br>'+(L.length?'<div class="sc"><table class="t"><tr><th>Hari</th><th>Jam</th><th>Kelas</th><th>Mapel</th><th>Pengajar</th><th>Ruang</th><th></th></tr>'+rows+'</table></div>':'Belum ada jadwal.'));
+}
+VIEWS.jadwal=()=>cu().role=='admin'?jadwalAdmin():jadwalGuru();
+
 /* ---------- raport ---------- */
 function rp(s,i){
  const l=db.lem,n=db.nilai[ak()+s.id]||{},w=db.guru.find(x=>x.wali&&x.wali==s.kelas)||{},td='border:1px solid #000;padding:4px;';
