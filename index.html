@@ -134,12 +134,12 @@ function restore(el){const f=el.files[0];if(!f)return;const r=new FileReader();r
 /* ---------- login & hak akses ---------- */
 let fails=0,lock=0;
 const tg=u=>u.tugas||(u.tugas=[]);
-function kelasBoleh(){const u=cu(),all=kls();if(!u||u.role=='admin')return all;const t=tg(u);if(t.length){const ks=t.map(x=>x.k);return all.filter(k=>ks.includes(k))}if(!u.kelas.trim())return all;const ok=u.kelas.split(',').map(x=>x.trim());return all.filter(k=>ok.includes(k))}
-function canEdit(k,m){const u=cu();if(!u)return false;if(u.role=='admin')return true;const t=tg(u);return t.length?t.some(x=>x.k==k&&x.m==m):kelasBoleh().includes(k)}
+function kelasBoleh(){const u=cu(),all=kls();if(!u||u.role=='admin')return all;const t=tg(u);if(t.length){if(t.some(x=>x.k=='*'))return all;const ks=t.map(x=>x.k);return all.filter(k=>ks.includes(k))}if(!u.kelas.trim())return all;const ok=u.kelas.split(',').map(x=>x.trim());return all.filter(k=>ok.includes(k))}
+function canEdit(k,m){const u=cu();if(!u)return false;if(u.role=='admin')return true;const t=tg(u);return t.length?t.some(x=>(x.k==k||x.k=='*')&&x.m==m):kelasBoleh().includes(k)}
 function tugasCard(){
  const gu=db.users.filter(u=>u.role=='pengajar'),ks=kls();
  if(!gu.length)return card('Penugasan Mengajar','<small>Tambahkan pengguna berperan Pengajar dulu.</small>');
- const list=gu.map(u=>{const ui=db.users.indexOf(u),t=tg(u).map((x,i)=>{const c=db.komp.find(c=>c.id==x.m);return c?`${esc(x.k)}: ${esc(c.nama)} <a href="#" onclick="rmT(${ui},${i});return false">✕</a>`:''}).filter(Boolean);return `<tr><td style="padding:4px;white-space:nowrap">${esc(u.nama)}</td><td style="padding:4px">${t.length?t.join('<br>'):'<small>Belum ada penugasan (memakai kolom Kelas)</small>'}</td></tr>`}).join('');
+ const list=gu.map(u=>{const ui=db.users.indexOf(u),t=tg(u).map((x,i)=>{const c=db.komp.find(c=>c.id==x.m);return c?`${x.k=='*'?'Semua kelas':esc(x.k)}: ${esc(c.nama)} <a href="#" onclick="rmT(${ui},${i});return false">✕</a>`:''}).filter(Boolean);return `<tr><td style="padding:4px;white-space:nowrap">${esc(u.nama)}</td><td style="padding:4px">${t.length?t.join('<br>'):'<small>Belum ada penugasan (memakai kolom Kelas)</small>'}</td></tr>`}).join('');
  const o=(arr)=>arr.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('');
  return card('Penugasan Mengajar',`<div class="sc"><table class="t"><tr><th>Pengajar</th><th>Kelas: Mapel yang diajar</th></tr>${list}</table></div>`+(ks.length&&db.komp.length?`<div class="row"><div><label>Pengajar</label><select id="tu">${o(db.users.map((u,i)=>[i,u.nama]).filter((_,i)=>db.users[i].role=='pengajar'))}</select></div><div><label>Kelas</label><select id="tk">${o([['*','(Semua kelas)'],...ks.map(k=>[k,k])])}</select></div><div><label>Mapel / Komponen</label><select id="tm">${o(db.komp.map(c=>[c.id,c.nama]))}</select></div></div><br><button class="b" onclick="addT()">+ Tambah Penugasan</button><br><small>Pengajar hanya bisa mengisi mapel yang ditugaskan di kelas tersebut. Satu pengajar boleh punya banyak penugasan. Jika memakai "Muat contoh komponen", penugasan perlu diatur ulang.</small>`:'<small>Tambahkan siswa (kelas) dan komponen penilaian dulu.</small>'))}
 const fl=(l,id,t='text')=>`<div><label>${l}</label><input id="${id}" type="${t}" autocomplete="off"></div>`;
@@ -302,6 +302,12 @@ function tick(){const d=new Date(),e=$('clk');if(e)e.textContent=d.toLocaleDateS
 setInterval(tick,1000);tick();
 async function absenNow(){const t=today(),jam=nowT();try{const ex=await api('/rest/v1/absen_guru?select=jam,status&tgl=eq.'+t+'&user_id=eq.'+sess);if(ex[0]&&ex[0].status=='H')return alert('Anda sudah absen hari ini pukul '+(ex[0].jam||'-')+'.');await api('/rest/v1/absen_guru?on_conflict=tgl,user_id',{m:'POST',p:'resolution=merge-duplicates',b:{tgl:t,user_id:sess,status:'H',jam}});st('Absen tersimpan ✓ '+jam);ab.tgl=t;loadAg()}catch(e){alert(e.message)}}
 VIEWS.ag=()=>{const pj=cu().role!='admin';if(pj)ab.tgl=today();setTimeout(loadAg,0);return card('Kehadiran Pengajar',`${pj?`<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><div style="font-size:26px;font-weight:700" id="clk2">${new Date().toLocaleTimeString('sv-SE')}</div><button class="b" onclick="absenNow()">Absen Hadir Sekarang</button><small>Jam diambil otomatis dari jam perangkat saat ini.</small></div>`:''}<div class="row"><div><label>Tanggal</label><input type="date" value="${ab.tgl}" ${pj?'disabled':''} onchange="ab.tgl=this.value;loadAg()"></div><div><label>Rekap bulan</label><input type="month" value="${ab.bln}" onchange="ab.bln=this.value;loadAg()"></div></div><br><div id="agx">Memuat…</div>`)};
+/* ---------- komponen: pengajar pengampu ---------- */
+VIEWS.komp=()=>{
+ const ps=db.users.filter(u=>u.role=='pengajar'),opt=v=>'<option value="">- Belum ditentukan -</option>'+ps.map(u=>`<option value="${u.id}" ${u.id==v?'selected':''}>${esc(u.nama)}</option>`).join('');
+ const rows=db.komp.map((c,i)=>`<tr><td style="text-align:center">${i+1}</td><td><input value="${esc(c.nama)}" onchange="upd('komp',${i},'nama',this.value)"></td><td><select onchange="setKP(${i},this.value)">${opt(c.pengajar||'')}</select></td><td><button class="b r" onclick="del('komp',${i})" title="Hapus">✕</button></td></tr>`).join('');
+ return card('Komponen Penilaian',`<div class="sc"><table class="t"><tr><th>No</th><th>Mata Pelajaran / Komponen</th><th>Pengajar</th><th></th></tr>${rows}</table></div><button class="b" onclick="add('komp')">+ Tambah mata pelajaran</button> <button class="b g" onclick="loadTpl()">Muat contoh komponen ${esc(J())}</button><br><small>Admin menentukan daftar mata pelajaran dan pengajar pengampunya. Pengajar yang dipilih otomatis boleh mengisi nilai mapel itu di semua kelas, termasuk kelas yang baru ditambahkan. Pembatasan per kelas tetap bisa diatur di menu Pengguna > Penugasan Mengajar. Memuat contoh akan mengganti seluruh daftar, dan pengajar perlu dipilih ulang.</small>`)};
+function setKP(i,v){const c=db.komp[i];c.pengajar=v;db.users.forEach(u=>{const t=tg(u),n=t.filter(x=>!(x.m==c.id&&x.k=='*'));if(n.length!=t.length){u.tugas=n;pu(u,'tugas')}});if(v){const u=db.users.find(x=>x.id==v);if(u){tg(u).push({k:'*',m:c.id});pu(u,'tugas')}}save();st('Pengajar mapel disimpan')}
 /* ---------- raport ---------- */
 function rp(s,i){
  const l=db.lem,n=db.nilai[ak()+s.id]||{},w=db.guru.find(x=>x.wali&&x.wali==s.kelas)||{},td='border:1px solid #000;padding:4px;';
@@ -336,7 +342,7 @@ function render(){
  const u=cu(),mode=boot?'boot':!u?'login':'';
  $('out').style.display=u?'':'none';$('rf').style.display=u?'':'none';
  $('nav').style.display=mode?'none':'';
- if(mode){$('info').textContent=(db.lem.nama||'Aplikasi Raport')+' • versi 7 (jam real time)';$('nav').innerHTML='';$('main').innerHTML=VIEWS[mode]();return}
+ if(mode){$('info').textContent=(db.lem.nama||'Aplikasi Raport')+' • versi 8 (pengajar per mapel)';$('nav').innerHTML='';$('main').innerHTML=VIEWS[mode]();return}
  const adm=u.role=='admin',tabs=TABS.filter(t=>t[2].includes(adm?'a':'p')),nm=(db.me&&db.me.nama)||u.nama;
  if(!tabs.some(t=>t[0]==tab))tab=tabs[0][0];
  $('nav').innerHTML=tabs.map(([k,l])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')">${IC(k)}${l}</button>`).join('');
