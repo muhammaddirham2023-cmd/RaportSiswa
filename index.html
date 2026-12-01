@@ -97,7 +97,7 @@ tahun(){
  +card('Periode Aktif',`<div class="row"><div><label>Tahun ajaran</label><select onchange="db.akt.t=this.value;save();render()">${db.tahun.map(t=>`<option value="${t.id}" ${t.id==db.akt.t?'selected':''}>${esc(t.nama)}</option>`).join('')}</select></div><div><label>Semester</label><select onchange="db.akt.s=this.value;save();render()">${['Ganjil','Genap'].map(s=>`<option ${s==db.akt.s?'selected':''}>${s}</option>`).join('')}</select></div></div><small>Nilai dan raport mengikuti periode aktif ini.</small>`);
 },
 siswa(){return card('Data '+labS(),editor('siswa',[['nama','Nama Lengkap'],['nis','NIS'],['nisn','NISN'],['jk','L/P',['L','P']],['kelas','Kelas'],['ttl','Tempat, Tanggal Lahir'],['ortu','Orang Tua/Wali']])+'<br><small>Isi kolom Kelas dengan penulisan seragam (mis. 1A atau VII-B). Siswa dengan kelas sama akan dikelompokkan otomatis.</small>')},
-guru(){return card('Data '+labG(),editor('guru',[['nama','Nama'],['nip','NIP/NIY'],['jabatan','Jabatan'],['wali','Wali kelas dari kelas']])+'<br><small>Isi kolom "Wali kelas dari kelas" agar nama tampil di tanda tangan raport kelas tersebut.</small>')},
+guru(){return card('Data '+labG(),editor('guru',[['nama','Nama'],['nip','NIP/NIY'],['jabatan','Jabatan'],['wali','Wali kelas dari kelas']])+'<br><small>Isi kolom "Wali kelas dari kelas" agar nama tampil di tanda tangan raport kelas tersebut. Pengajar yang ditambahkan lewat menu Pengguna otomatis muncul di sini.</small>')},
 komp(){return card('Komponen Penilaian',editor('komp',[['nama','Komponen / Mata Pelajaran'],['kelompok','Kelompok']])+`<br><button class="b g" onclick="loadTpl()">Muat contoh komponen ${esc(J())}</button><br><small>Komponen dengan kelompok sama akan dikumpulkan dalam satu bagian di raport. Memuat contoh akan mengganti seluruh daftar komponen, dan nilai lama untuk komponen itu tidak tampil lagi.</small>`)},
 nilai(){
  const ks=fk();if(!ks.length)return card('Isi Nilai','Belum ada kelas. Tambahkan '+labS().toLowerCase()+' beserta kelasnya di menu Siswa/Santri.');
@@ -147,7 +147,7 @@ VIEWS.pengguna=()=>{
  const rows=db.users.map((u,i)=>`<tr><td><input value="${esc(u.nama)}" onchange="uu(${i},'nama',this.value)"></td><td style="padding:4px">${esc(u.username)}</td><td><select onchange="uu(${i},'role',this.value)"><option value="pengajar" ${u.role=='pengajar'?'selected':''}>Pengajar</option><option value="admin" ${u.role=='admin'?'selected':''}>Admin</option></select></td><td><input value="${esc(u.kelas)}" placeholder="kosong = semua kelas" onchange="uu(${i},'kelas',this.value)"></td><td><button class="b r" onclick="delU(${i})">✕</button></td></tr>`).join('');
  const opt=db.users.map((u,i)=>`<option value="${i}">${esc(u.nama)} (${esc(u.username)})</option>`).join('');
  return card('Daftar Pengguna',`<div class="sc"><table class="t"><tr><th>Nama</th><th>Nama pengguna</th><th>Peran</th><th>Kelas (dipakai jika belum ada penugasan)</th><th></th></tr>${rows}</table></div><small>Pengajar hanya bisa Isi Nilai dan Cetak Raport untuk kelas yang diampu. Penulisan kelas harus sama dengan di data siswa.</small>`)
- +card('Tambah Pengguna',`<div class="row">${fl('Nama lengkap','an')}${fl('Nama pengguna','au')}${fl('Kata sandi (min. 6)','apw','password')}<div><label>Peran</label><select id="ar"><option value="pengajar">Pengajar</option><option value="admin">Admin</option></select></div>${fl('Kelas diampu (mis. 1A,1B)','ak')}</div><br><button class="b" onclick="addU()">+ Tambah</button>`)
+ +card('Tambah Pengguna',`<div class="row">${fl('Nama lengkap','an')}${fl('Nama pengguna','au')}${fl('Kata sandi (min. 6)','apw','password')}<div><label>Peran</label><select id="ar"><option value="pengajar">Pengajar</option><option value="admin">Admin</option></select></div>${fl('Kelas diampu (mis. 1A,1B)','ak')}${fl('NIP / NIY (opsional)','anip')}</div><br><button class="b" onclick="addU()">+ Tambah</button>`)
  +card('Atur Ulang Kata Sandi',`<div class="row"><div><label>Pengguna</label><select id="rpu">${opt}</select></div>${fl('Kata sandi baru (min. 6)','rpw','password')}</div><br><button class="b g" onclick="resetPw()">Atur Ulang</button>`)+tugasCard()};
 const fv=(l,id,v,t='text')=>`<div><label>${l}</label><input id="${id}" type="${t}" value="${esc(v)}" autocomplete="off"></div>`;
 
@@ -195,7 +195,7 @@ async function loadAll(){
  const cd=(cfg[0]||{}).data||{},d=Object.assign(fresh(),cd);
  d.siswa=siswa.sort((a,b)=>a.nama.localeCompare(b.nama));d.guru=guru;d.users=users.map(u=>({...u,tugas:u.tugas||[]}));d.me=(prof[0]||{}).data||{};
  d.nilai={};nl.forEach(r=>{const k=r.tahun_id+'|'+r.semester+'|'+r.siswa_id;(d.nilai[k]=d.nilai[k]||{})[r.komp_id]=r.nilai});
- db=d;sess=me.id;takeSnap();
+ db=d;sess=me.id;takeSnap();syncGuru();
  if(me.role=='admin'&&!Object.keys(cd).length){snap.cfg='';save()}
  st('Data dimuat');
 }
@@ -205,9 +205,12 @@ function logout(){setS(null);sess=null;snap=null;db=fresh();render()}
 async function kelola(b){const t=await tok(),r=await fetch(SB+'/functions/v1/kelola-pengguna',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify(b)}),j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error(j.error||('Error '+r.status));return j}
 const reloadU=async()=>{db.users=(await api('/rest/v1/profiles?select=*&order=nama')).map(u=>({...u,tugas:u.tugas||[]}))};
 async function pu(u,f){try{await api('/rest/v1/profiles?id=eq.'+u.id,{m:'PATCH',b:{[f]:u[f]}});st('Tersimpan ✓')}catch(e){alert(e.message)}}
-function uu(i,f,v){const u=db.users[i];if(f=='role'&&u.role=='admin'&&v!='admin'&&admins()<2){alert('Harus ada minimal satu admin.');return render()}u[f]=v;pu(u,f);if(u.id==sess&&f=='role')render()}
-async function delU(i){const u=db.users[i];if(u.id==sess)return alert('Akun yang sedang dipakai tidak bisa dihapus.');if(u.role=='admin'&&admins()<2)return alert('Harus ada minimal satu admin.');if(!confirm('Hapus pengguna '+u.nama+'?'))return;try{await kelola({action:'delete',user_id:u.id});await reloadU();render()}catch(e){alert(e.message)}}
-async function addU(){const n=V('an'),un=V('au').trim().toLowerCase(),p=V('apw');if(!n.trim()||!un)return alert('Nama dan nama pengguna wajib diisi.');if(p.length<6)return alert('Kata sandi minimal 6 karakter.');try{await kelola({action:'create',nama:n,username:un,password:p,role:V('ar'),kelas:V('ak')});await reloadU();alert('Pengguna ditambahkan.');render()}catch(e){alert(e.message)}}
+function uu(i,f,v){const u=db.users[i];if(f=='role'&&u.role=='admin'&&v!='admin'&&admins()<2){alert('Harus ada minimal satu admin.');return render()}u[f]=v;pu(u,f);const g=db.guru.find(x=>x.id==u.id);if(f=='nama'&&g){g.nama=v;save()}if(f=='role'&&v=='pengajar'&&!g){db.guru.push(guruRow(u));save()}if(u.id==sess&&f=='role')render()}
+const jab=()=>pondok()?'Ustadz/Ustadzah':'Guru';
+function guruRow(u,nip){return{id:u.id,nama:u.nama,nip:nip||'',jabatan:jab(),wali:''}}
+function syncGuru(){if(!cu()||cu().role!='admin')return;const m=db.users.filter(u=>u.role=='pengajar'&&!db.guru.some(g=>g.id==u.id));if(m.length){m.forEach(u=>db.guru.push(guruRow(u)));save()}}
+async function delU(i){const u=db.users[i];if(u.id==sess)return alert('Akun yang sedang dipakai tidak bisa dihapus.');if(u.role=='admin'&&admins()<2)return alert('Harus ada minimal satu admin.');if(!confirm('Hapus pengguna '+u.nama+'? Data guru terkait ikut dihapus.'))return;try{await kelola({action:'delete',user_id:u.id});const gi=db.guru.findIndex(x=>x.id==u.id);if(gi>=0){db.guru.splice(gi,1);save()}await reloadU();render()}catch(e){alert(e.message)}}
+async function addU(){const n=V('an'),un=V('au').trim().toLowerCase(),p=V('apw'),r=V('ar');if(!n.trim()||!un)return alert('Nama dan nama pengguna wajib diisi.');if(p.length<6)return alert('Kata sandi minimal 6 karakter.');try{const j=await kelola({action:'create',nama:n,username:un,password:p,role:r,kelas:V('ak')});await reloadU();if(r=='pengajar'){db.guru.push(guruRow({id:j.id,nama:n.trim()},V('anip').trim()));save()}alert('Pengguna ditambahkan'+(r=='pengajar'?' dan otomatis masuk ke data Guru/Ustadz.':'.'));render()}catch(e){alert(e.message)}}
 async function resetPw(){const p=V('rpw'),u=db.users[+V('rpu')];if(!u)return;if(p.length<6)return alert('Kata sandi minimal 6 karakter.');try{await kelola({action:'reset',user_id:u.id,password:p});alert('Kata sandi '+u.nama+' diperbarui.');render()}catch(e){alert(e.message)}}
 async function chPw(){const p=V('pn');if(p.length<6)return alert('Kata sandi baru minimal 6 karakter.');if(p!=V('pn2'))return alert('Kata sandi baru tidak sama.');try{await tokReq({email:S.em,password:V('po')},'password')}catch(e){return alert('Kata sandi lama salah.')}try{await api('/auth/v1/user',{m:'PUT',b:{password:p}});alert('Kata sandi diganti.');render()}catch(e){alert(e.message)}}
 function addT(){const u=db.users[+V('tu')],k=V('tk'),m=V('tm');if(!u||!k||!m)return;const t=tg(u),ks=k=='*'?kls():[k];let n=0;ks.forEach(x=>{if(!t.some(y=>y.k==x&&y.m==m)){t.push({k:x,m});n++}});if(!n)return alert('Penugasan itu sudah ada.');pu(u,'tugas');render()}
@@ -328,7 +331,7 @@ function render(){
  const u=cu(),mode=boot?'boot':!u?'login':'';
  $('out').style.display=u?'':'none';$('rf').style.display=u?'':'none';
  $('nav').style.display=mode?'none':'';
- if(mode){$('info').textContent=(db.lem.nama||'Aplikasi Raport')+' • versi 5 (+dashboard)';$('nav').innerHTML='';$('main').innerHTML=VIEWS[mode]();return}
+ if(mode){$('info').textContent=(db.lem.nama||'Aplikasi Raport')+' • versi 6 (guru otomatis)';$('nav').innerHTML='';$('main').innerHTML=VIEWS[mode]();return}
  const adm=u.role=='admin',tabs=TABS.filter(t=>t[2].includes(adm?'a':'p')),nm=(db.me&&db.me.nama)||u.nama;
  if(!tabs.some(t=>t[0]==tab))tab=tabs[0][0];
  $('nav').innerHTML=tabs.map(([k,l])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')">${IC(k)}${l}</button>`).join('');
