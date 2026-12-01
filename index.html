@@ -126,7 +126,7 @@ const card=(t,b)=>`<div class="card"><h2>${t}</h2>${b}</div>`;
 const VIEWS={
 lembaga(){
  const f=(l,k)=>`<div><label>${l}</label><input value="${esc(db.lem[k])}" placeholder="${esc(BRAND[k]||'')}" onchange="L('${k}',this.value)"></div>`;
- return logoCard()+card('Profil Lembaga',`<div class="row"><div><label>Jenjang</label><select onchange="setJ(this.value)">${Object.keys(TPL).map(j=>`<option ${j==J()?'selected':''}>${j}</option>`).join('')}</select></div>${f('Nama Lembaga','nama')}${f('Kota (untuk tanda tangan)','kota')}</div><br><div class="row">${f('Alamat','alamat')}${f(pondok()?'Nama Pimpinan Pondok':'Nama Kepala Sekolah','kepsek')}${f('NIP/NIY Pimpinan','nip')}</div>
+ return logoCard()+card('Profil Lembaga',`<div class="row"><div><label>Jenjang</label><select onchange="setJ(this.value)">${Object.keys(TPL).map(j=>`<option ${j==J()?'selected':''}>${j}</option>`).join('')}</select></div>${f('Nama Lembaga','nama')}${f('Kota (untuk tanda tangan)','kota')}</div><br><div class="row">${f('Alamat','alamat')}${f('Nama Kepala Sekolah','kepsek')}${f('NIP/NIY Pimpinan','nip')}</div>
  <br><h2>Batas Predikat</h2><div class="row">${f('Nilai minimum predikat teratas','pa')}${f('Minimum predikat kedua','pb')}${f('Minimum predikat ketiga','pc')}</div><small>Selama Nama Lembaga kosong, aplikasi dan raport memakai nama, alamat, dan pimpinan bawaan. Isi kolom di atas untuk memakai data asli.</small><br><small>Predikat: ${J()=='TK'?'BSB / BSH / MB / BB':'A / B / C / D'}. Mengganti jenjang mengatur ulang batas ini ke nilai standar.</small>`)
  +card('Cadangan Data',`<small>Data tersimpan di browser perangkat ini. Cadangkan secara berkala, terutama sebelum membersihkan browser atau pindah komputer.</small><br><button class="b" onclick="backup()">Cadangkan Data (.json)</button> <label style="display:inline-block;margin-left:8px">Pulihkan dari file: <input type="file" accept=".json" onchange="restore(this)" style="width:auto"></label>`);
 },
@@ -504,7 +504,7 @@ function rp(s,i){
 <p><b>Kehadiran:</b> Sakit ${n._s||0} hari, Izin ${n._i||0} hari, Alpa ${n._a||0} hari</p>
 <p><b>Catatan Wali Kelas:</b><br>${esc(n._c||'-')}</p>
 <table style="width:100%;text-align:center;margin-top:16px"><tr><td></td><td></td><td>${esc(l.kota)}, ${tgl}</td></tr>
-<tr><td width="33%">Orang Tua/Wali</td><td width="34%">Wali Kelas</td><td width="33%">${pondok()?'Pimpinan Pondok':'Kepala Sekolah'}</td></tr>
+<tr><td width="33%">Orang Tua/Wali</td><td width="34%">Wali Kelas</td><td width="33%">Kepala Sekolah</td></tr>
 <tr><td height="70"></td><td></td><td></td></tr>
 <tr><td>(....................)</td><td><u>${esc(w.nama||'....................')}</u><br>${w.nip?'NIP. '+esc(w.nip):''}</td><td><u>${esc(l.kepsek||'....................')}</u><br>${l.nip?'NIP. '+esc(l.nip):''}</td></tr></table></div>`;
 }
