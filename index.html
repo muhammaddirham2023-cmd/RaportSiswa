@@ -55,7 +55,7 @@ const TPL={
  'Pondok Pesantren':[...g('Diniyah',["Al-Qur'an / Tahfidz",'Tajwid','Fiqih','Akidah Akhlak','Nahwu','Shorof','Hadits','Bahasa Arab']),...g('Umum',['Bahasa Indonesia','Matematika','Bahasa Inggris']),...g('Akhlak dan Ibadah',['Kedisiplinan','Ibadah','Akhlak'])]
 };
 const PA={'TK':[85,70,55]};
-const TABS=[['lembaga','Profil Lembaga','a'],['tahun','Tahun & Semester','a'],['siswa','Siswa/Santri','a'],['guru','Guru/Ustadz','a'],['komp','Komponen Penilaian','a'],['nilai','Isi Nilai','ap'],['cetak','Cetak Raport','ap'],['pengguna','Pengguna','a'],['akun','Profil Saya','ap']];
+const TABS=[['dash','Dashboard','ap'],['lembaga','Profil Lembaga','a'],['tahun','Tahun & Semester','a'],['siswa','Siswa/Santri','a'],['guru','Guru/Ustadz','a'],['komp','Komponen Penilaian','a'],['nilai','Isi Nilai','ap'],['absensi','Absensi','ap'],['cetak','Cetak Raport','ap'],['ag','Kehadiran Pengajar','ap'],['pengguna','Pengguna','a'],['akun','Profil Saya','ap']];
 const uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const mk=j=>TPL[j].map(([nama,kelompok])=>({id:uid(),nama,kelompok}));
@@ -200,7 +200,7 @@ async function loadAll(){
  st('Data dimuat');
 }
 async function refresh(){try{await flush();await loadAll();render()}catch(e){st(e.message,true)}}
-function login(){tab=cu().role=='admin'?'lembaga':'nilai';render()}
+function login(){tab='dash';render()}
 function logout(){setS(null);sess=null;snap=null;db=fresh();render()}
 async function kelola(b){const t=await tok(),r=await fetch(SB+'/functions/v1/kelola-pengguna',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify(b)}),j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error(j.error||('Error '+r.status));return j}
 const reloadU=async()=>{db.users=(await api('/rest/v1/profiles?select=*&order=nama')).map(u=>({...u,tugas:u.tugas||[]}))};
@@ -212,7 +212,6 @@ async function resetPw(){const p=V('rpw'),u=db.users[+V('rpu')];if(!u)return;if(
 async function chPw(){const p=V('pn');if(p.length<6)return alert('Kata sandi baru minimal 6 karakter.');if(p!=V('pn2'))return alert('Kata sandi baru tidak sama.');try{await tokReq({email:S.em,password:V('po')},'password')}catch(e){return alert('Kata sandi lama salah.')}try{await api('/auth/v1/user',{m:'PUT',b:{password:p}});alert('Kata sandi diganti.');render()}catch(e){alert(e.message)}}
 function addT(){const u=db.users[+V('tu')],k=V('tk'),m=V('tm');if(!u||!k||!m)return;const t=tg(u),ks=k=='*'?kls():[k];let n=0;ks.forEach(x=>{if(!t.some(y=>y.k==x&&y.m==m)){t.push({k:x,m});n++}});if(!n)return alert('Penugasan itu sudah ada.');pu(u,'tugas');render()}
 function rmT(ui,i){const u=db.users[ui];tg(u).splice(i,1);pu(u,'tugas');render()}
-async function saveProf(){const n=V('pf_n').trim();if(!n)return alert('Nama tidak boleh kosong.');db.me={nama:n,nip:V('pf_i').trim(),jabatan:V('pf_j').trim(),hp:V('pf_h').trim(),email:V('pf_e').trim(),alamat:V('pf_a').trim()};try{await api('/rest/v1/profil?on_conflict=user_id',{m:'POST',p:'resolution=merge-duplicates',b:{user_id:sess,data:db.me}});alert('Profil disimpan.');render()}catch(e){alert(e.message)}}
 VIEWS.boot=()=>card('Memuat…','<small>Mengambil data dari server…</small>');
 let lr='admin';
 function setLr(r){lr=r;render()}
@@ -226,7 +225,75 @@ async function doLogin(){
  catch(e){if(++fails>=5){lock=now+30000;fails=0}setS(null);$('lerr').textContent=e.message=='Failed to fetch'?'Tidak bisa terhubung ke internet.':/invalid/i.test(e.message)?(lr=='admin'?'Email atau kata sandi salah.':'Nama pengguna atau kata sandi salah.'):e.message}
 }
 VIEWS.login=()=>{const a=lr=='admin';return `<div style="max-width:400px;margin:30px auto"><div style="display:flex;gap:6px;margin-bottom:10px"><button class="b${a?'':' g'}" style="flex:1" onclick="setLr('admin')">Masuk sebagai Admin</button><button class="b${a?' g':''}" style="flex:1" onclick="setLr('pengajar')">Masuk sebagai Pengajar</button></div>`+card(a?'Login Admin':'Login Pengajar',`<small>${a?'Akses penuh: data lembaga, siswa, guru, komponen, pengguna, dan semua nilai.':'Akses terbatas: mengisi nilai dan mencetak raport untuk kelas dan mapel yang ditugaskan admin.'}</small><br><br><label>${a?'Email admin':'Nama pengguna'}</label><input id="lu" autocomplete="username"><br><br><label>Kata sandi</label><input id="lp" type="password" onkeydown="if(event.key=='Enter')doLogin()"><br><br><button class="b" onclick="doLogin()">Masuk</button><div id="lerr" style="color:#b91c1c;margin-top:8px"></div>${a?'':'<br><small>Belum punya akun? Minta admin membuatkannya.</small>'}`)+'</div>'};
-VIEWS.akun=()=>{const u=cu(),m=db.me||{},r=u.role=='admin'?'Admin':'Pengajar';return card('Profil Saya',`<small>Nama pengguna: <b>${esc(u.username)}</b> • Peran: ${r}${u.role=='pengajar'?' • Kelas dan mapel diatur oleh admin':''}</small><br><br><div class="row">${fv('Nama lengkap','pf_n',m.nama||u.nama)}${fv('NIP / NIY','pf_i',m.nip||'')}${fv('Jabatan','pf_j',m.jabatan||'')}</div><br><div class="row">${fv('No. HP / WhatsApp','pf_h',m.hp||'')}${fv('Email','pf_e',m.email||'','email')}${fv('Alamat','pf_a',m.alamat||'')}</div><br><button class="b" onclick="saveProf()">Simpan Profil</button> <small>Bisa diubah kapan saja.</small>`)+card('Ganti Kata Sandi',`<div class="row">${fl('Kata sandi lama','po','password')}${fl('Kata sandi baru (min. 6)','pn','password')}${fl('Ulangi kata sandi baru','pn2','password')}</div><br><button class="b" onclick="chPw()">Ganti Kata Sandi</button>`)};
+/* ---------- absensi, kehadiran pengajar, foto profil ---------- */
+const today=()=>new Date().toLocaleDateString('sv-SE'),mnext=m=>{const[y,n]=m.split('-').map(Number);return new Date(y,n,1).toLocaleDateString('sv-SE')};
+let ab={tgl:today(),bln:today().slice(0,7),dm:{}};
+const SL={H:'Hadir',S:'Sakit',I:'Izin',A:'Alpa'};
+const stOpt=v=>'<option value="">-</option>'+Object.entries(SL).map(([k,l])=>`<option value="${k}" ${v==k?'selected':''}>${l}</option>`).join('');
+const pct=(h,t)=>t?Math.round(h*100/t)+'%':'-';
+const cnt=(rows,idf)=>{const o={};rows.forEach(r=>{(o[r[idf]]=o[r[idf]]||{H:0,S:0,I:0,A:0})[r.status]++});return o};
+const rkTbl=(items,rk)=>`<div class="sc"><table class="t"><tr><th>Nama</th><th>H</th><th>S</th><th>I</th><th>A</th><th>% Hadir</th></tr>${items.map(s=>{const r=rk[s.id]||{H:0,S:0,I:0,A:0},t=r.H+r.S+r.I+r.A;return `<tr><td style="padding:4px 6px">${esc(s.nama)}</td><td>${r.H}</td><td>${r.S}</td><td>${r.I}</td><td>${r.A}</td><td>${pct(r.H,t)}</td></tr>`}).join('')}</table></div>`;
+VIEWS.absensi=()=>{const ks=fk();if(!ks.length)return card('Absensi Siswa','Belum ada kelas. Tambahkan siswa di menu Siswa/Santri.');setTimeout(loadAbs,0);return card('Absensi Siswa',`<div class="row"><div><label>Kelas</label><select onchange="cur.kelas=this.value;loadAbs()">${ks.map(k=>`<option ${k==cur.kelas?'selected':''}>${esc(k)}</option>`).join('')}</select></div><div><label>Tanggal</label><input type="date" value="${ab.tgl}" onchange="ab.tgl=this.value;loadAbs()"></div><div><label>Rekap bulan</label><input type="month" value="${ab.bln}" onchange="ab.bln=this.value;loadAbs()"></div></div><br><div id="abx">Memuat…</div>`)};
+async function loadAbs(){
+ const box=$('abx');if(!box)return;
+ const sis=db.siswa.filter(s=>s.kelas==cur.kelas);
+ if(!sis.length){box.innerHTML='Belum ada siswa di kelas ini.';return}
+ const inl='siswa_id=in.('+sis.map(s=>s.id).join(',')+')';
+ try{
+  const [dy,mo]=await Promise.all([api('/rest/v1/absen_siswa?select=siswa_id,status&tgl=eq.'+ab.tgl+'&'+inl),getAll('/rest/v1/absen_siswa?select=siswa_id,status&tgl=gte.'+ab.bln+'-01&tgl=lt.'+mnext(ab.bln)+'&'+inl)]);
+  ab.dm=Object.fromEntries(dy.map(r=>[r.siswa_id,r.status]));
+  box.innerHTML=`<button class="b g" onclick="allH()">Tandai yang kosong sebagai Hadir</button><div class="sc"><table class="t"><tr><th>Nama</th><th>Status ${ab.tgl}</th></tr>${sis.map(s=>`<tr><td style="padding:4px 6px">${esc(s.nama)}</td><td><select onchange="setAb('${s.id}',this.value)">${stOpt(ab.dm[s.id])}</select></td></tr>`).join('')}</table></div><h2 style="margin-top:14px">Rekap ${ab.bln}</h2>`+rkTbl(sis,cnt(mo,'siswa_id'));
+ }catch(e){box.innerHTML='<span style="color:#b91c1c">'+esc(e.message)+'</span>'}
+}
+async function setAb(sid,v){try{v?await api('/rest/v1/absen_siswa?on_conflict=tgl,siswa_id',{m:'POST',p:'resolution=merge-duplicates',b:{tgl:ab.tgl,siswa_id:sid,status:v}}):await api('/rest/v1/absen_siswa?tgl=eq.'+ab.tgl+'&siswa_id=eq.'+sid,{m:'DELETE'});st('Absensi tersimpan ✓');loadAbs()}catch(e){alert(e.message)}}
+async function allH(){const b=db.siswa.filter(s=>s.kelas==cur.kelas&&!ab.dm[s.id]).map(s=>({tgl:ab.tgl,siswa_id:s.id,status:'H'}));if(!b.length)return;try{await api('/rest/v1/absen_siswa?on_conflict=tgl,siswa_id',{m:'POST',p:'resolution=merge-duplicates',b});loadAbs()}catch(e){alert(e.message)}}
+VIEWS.ag=()=>{setTimeout(loadAg,0);return card('Kehadiran Pengajar',`<div class="row"><div><label>Tanggal</label><input type="date" value="${ab.tgl}" onchange="ab.tgl=this.value;loadAg()"></div><div><label>Rekap bulan</label><input type="month" value="${ab.bln}" onchange="ab.bln=this.value;loadAg()"></div></div><br><div id="agx">Memuat…</div>`)};
+async function loadAg(){
+ const box=$('agx');if(!box)return;
+ const us=cu().role=='admin'?db.users.filter(u=>u.role=='pengajar'):[cu()];
+ if(!us.length){box.innerHTML='Belum ada pengajar. Tambahkan di menu Pengguna.';return}
+ try{
+  const [dy,mo]=await Promise.all([api('/rest/v1/absen_guru?select=*&tgl=eq.'+ab.tgl),getAll('/rest/v1/absen_guru?select=user_id,status&tgl=gte.'+ab.bln+'-01&tgl=lt.'+mnext(ab.bln))]);
+  const dm=Object.fromEntries(dy.map(r=>[r.user_id,r]));
+  box.innerHTML=`<div class="sc"><table class="t"><tr><th>Nama</th><th>Status ${ab.tgl}</th><th>Jam</th><th>Catatan</th></tr>${us.map(u=>{const r=dm[u.id]||{};return `<tr><td style="padding:4px 6px">${esc(u.nama)}</td><td><select id="gs_${u.id}" onchange="setAg('${u.id}')">${stOpt(r.status)}</select></td><td><input type="time" id="gj_${u.id}" value="${esc(r.jam||'')}" onchange="setAg('${u.id}')"></td><td><input id="gc_${u.id}" value="${esc(r.catatan||'')}" onchange="setAg('${u.id}')"></td></tr>`}).join('')}</table></div><h2 style="margin-top:14px">Rekap ${ab.bln}</h2>`+rkTbl(us,cnt(mo,'user_id'));
+ }catch(e){box.innerHTML='<span style="color:#b91c1c">'+esc(e.message)+'</span>'}
+}
+async function setAg(uid){const s=$('gs_'+uid).value;try{s?await api('/rest/v1/absen_guru?on_conflict=tgl,user_id',{m:'POST',p:'resolution=merge-duplicates',b:{tgl:ab.tgl,user_id:uid,status:s,jam:$('gj_'+uid).value,catatan:$('gc_'+uid).value}}):await api('/rest/v1/absen_guru?tgl=eq.'+ab.tgl+'&user_id=eq.'+uid,{m:'DELETE'});st('Tersimpan ✓');loadAg()}catch(e){alert(e.message)}}
+function pickFoto(el){const f=el.files[0];if(!f)return;const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,160/Math.max(im.width,im.height));c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);db.me.foto=c.toDataURL('image/jpeg',.7);$('pf_img').src=db.me.foto};im.src=URL.createObjectURL(f)}
+function delFoto(){db.me.foto='';$('pf_img').src=NOFOTO}
+const NOFOTO='data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+async function saveProf(){const n=V('pf_n').trim();if(!n)return alert('Nama tidak boleh kosong.');db.me={nama:n,nip:V('pf_i').trim(),jabatan:V('pf_j').trim(),hp:V('pf_h').trim(),email:V('pf_e').trim(),alamat:V('pf_a').trim(),foto:db.me.foto||''};try{await api('/rest/v1/profil?on_conflict=user_id',{m:'POST',p:'resolution=merge-duplicates',b:{user_id:sess,data:db.me}});alert('Profil disimpan.');render()}catch(e){alert(e.message)}}
+VIEWS.akun=()=>{const u=cu(),m=db.me||{},r=u.role=='admin'?'Admin':'Pengajar';return card('Profil Saya',`<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><img id="pf_img" src="${m.foto||NOFOTO}" style="width:80px;height:80px;border-radius:50%;object-fit:cover;background:#cfe3d6;border:1px solid #b9c5be"><div><input type="file" accept="image/*" onchange="pickFoto(this)" style="width:auto"><button class="b g" onclick="delFoto()">Hapus foto</button><br><small>Nama pengguna: <b>${esc(u.username)}</b> • Peran: ${r}${u.role=='pengajar'?' • Kelas dan mapel diatur oleh admin':''}</small></div></div><div class="row">${fv('Nama lengkap','pf_n',m.nama||u.nama)}${fv('NIP / NIY','pf_i',m.nip||'')}${fv('Jabatan','pf_j',m.jabatan||'')}</div><br><div class="row">${fv('No. HP / WhatsApp','pf_h',m.hp||'')}${fv('Email','pf_e',m.email||'','email')}${fv('Alamat','pf_a',m.alamat||'')}</div><br><button class="b" onclick="saveProf()">Simpan Profil</button> <small>Bisa diubah kapan saja.</small>`)+card('Ganti Kata Sandi',`<div class="row">${fl('Kata sandi lama','po','password')}${fl('Kata sandi baru (min. 6)','pn','password')}${fl('Ulangi kata sandi baru','pn2','password')}</div><br><button class="b" onclick="chPw()">Ganti Kata Sandi</button>`)};
+const ICO={lembaga:'<path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/>',tahun:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',siswa:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.8 0 4.5 1.8 4.5 4.5"/>',guru:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 11l2 2 4-4"/>',komp:'<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h6"/>',nilai:'<path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19l-4 1zM14 7l3 3"/>',absensi:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 12l3 3 5-6"/>',cetak:'<path d="M7 9V3h10v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/>',ag:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',pengguna:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',akun:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>'};
+const IC=k=>ICO[k]?`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;margin-right:8px">${ICO[k]}</svg>`:'';
+/* ---------- dashboard ---------- */
+ICO.dash='<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>';
+const kpi=(n,l)=>`<div style="background:#e3efe7;border-radius:8px;padding:12px"><div style="font-size:24px;font-weight:700">${n}</div><small>${l}</small></div>`;
+const bar=p=>`<div style="display:inline-block;vertical-align:middle;width:140px;background:#e5e7eb;border-radius:6px;height:10px"><div style="width:${p}%;background:#166534;height:10px;border-radius:6px"></div></div>`;
+function lengkap(k){const sis=db.siswa.filter(s=>s.kelas==k),cs=db.komp.filter(c=>canEdit(k,c.id));let fil=0;sis.forEach(s=>{const n=db.nilai[ak()+s.id]||{};cs.forEach(c=>{if(n[c.id]!==undefined&&n[c.id]!=='')fil++})});const tot=sis.length*cs.length;return{tot,fil,p:tot?Math.round(fil*100/tot):0}}
+VIEWS.dash=()=>{
+ const u=cu(),adm=u.role=='admin',ks=kelasBoleh(),n=db.siswa.filter(s=>ks.includes(s.kelas)).length;
+ const kc=adm?db.komp.length:db.komp.filter(c=>ks.some(k=>canEdit(k,c.id))).length;
+ setTimeout(loadDash,0);
+ return card('Dashboard',`<small>Selamat datang, ${esc((db.me&&db.me.nama)||u.nama)} • ${esc(tahunNama())} semester ${db.akt.s} • ${today()}</small><br><br><div class="row">${kpi(n,adm?'Siswa/Santri':'Siswa di kelas saya')}${kpi(ks.length,'Kelas')}${adm?kpi(db.users.filter(x=>x.role=='pengajar').length,'Pengajar'):''}${kpi(kc,adm?'Komponen penilaian':'Mapel yang saya ajar')}</div>`)
+ +card('Absensi Siswa Hari Ini',`<div id="dsa">Memuat…</div><br><button class="b" onclick="go('absensi')">Isi Absensi</button>`)
+ +(adm?card('Kehadiran Pengajar Hari Ini',`<div id="dsg">Memuat…</div><br><button class="b" onclick="go('ag')">Lihat Kehadiran</button>`):'')
+ +card('Kelengkapan Nilai (periode aktif)',ks.length?`<div class="sc"><table class="t"><tr><th>Kelas</th><th>Terisi</th><th>Progres</th></tr>${ks.map(k=>{const l=lengkap(k);return `<tr><td style="padding:4px 6px">${esc(k)}</td><td style="padding:4px 6px">${l.fil}/${l.tot}</td><td style="padding:4px 6px">${bar(l.p)} <small>${l.p}%</small></td></tr>`}).join('')}</table></div><br><button class="b" onclick="go('nilai')">Isi Nilai</button>`:'Belum ada kelas atau penugasan.')
+};
+async function loadDash(){
+ const a=$('dsa');if(!a)return;
+ const ks=kelasBoleh(),by={};db.siswa.forEach(s=>by[s.id]=s.kelas);
+ try{
+  if(!ks.length)a.innerHTML='Belum ada kelas.';
+  else{
+   const rows=await getAll('/rest/v1/absen_siswa?select=siswa_id,status&tgl=eq.'+today()),c={};
+   ks.forEach(k=>c[k]={H:0,S:0,I:0,A:0});rows.forEach(r=>{const k=by[r.siswa_id];if(c[k])c[k][r.status]++});
+   a.innerHTML=`<div class="sc"><table class="t"><tr><th>Kelas</th><th>Siswa</th><th>H</th><th>S</th><th>I</th><th>A</th><th>Belum diisi</th><th>% Hadir</th></tr>${ks.map(k=>{const n=db.siswa.filter(s=>s.kelas==k).length,r=c[k],t=r.H+r.S+r.I+r.A;return `<tr><td style="padding:4px 6px">${esc(k)}</td><td>${n}</td><td>${r.H}</td><td>${r.S}</td><td>${r.I}</td><td>${r.A}</td><td>${n-t}</td><td>${pct(r.H,t)}</td></tr>`}).join('')}</table></div>`;
+  }
+  const g=$('dsg');
+  if(g){const us=db.users.filter(u=>u.role=='pengajar'),rows=await getAll('/rest/v1/absen_guru?select=user_id,status&tgl=eq.'+today()),m=Object.fromEntries(rows.map(r=>[r.user_id,r.status])),cc={H:0,S:0,I:0,A:0};rows.forEach(r=>{if(cc[r.status]!==undefined)cc[r.status]++});const bl=us.filter(u=>!m[u.id]).map(u=>esc(u.nama));g.innerHTML=`<p>Hadir <b>${cc.H}</b> • Sakit <b>${cc.S}</b> • Izin <b>${cc.I}</b> • Alpa <b>${cc.A}</b> • Belum absen <b>${bl.length}</b>${bl.length?': <small>'+bl.join(', ')+'</small>':''}</p>`}
+ }catch(e){a.innerHTML='<span style="color:#b91c1c">'+esc(e.message)+'</span>'}
+}
 /* ---------- raport ---------- */
 function rp(s,i){
  const l=db.lem,n=db.nilai[ak()+s.id]||{},w=db.guru.find(x=>x.wali&&x.wali==s.kelas)||{},td='border:1px solid #000;padding:4px;';
@@ -261,10 +328,10 @@ function render(){
  const u=cu(),mode=boot?'boot':!u?'login':'';
  $('out').style.display=u?'':'none';$('rf').style.display=u?'':'none';
  $('nav').style.display=mode?'none':'';
- if(mode){$('info').textContent=(db.lem.nama||'Aplikasi Raport')+' • versi 3 (login Admin/Pengajar)';$('nav').innerHTML='';$('main').innerHTML=VIEWS[mode]();return}
+ if(mode){$('info').textContent=(db.lem.nama||'Aplikasi Raport')+' • versi 5 (+dashboard)';$('nav').innerHTML='';$('main').innerHTML=VIEWS[mode]();return}
  const adm=u.role=='admin',tabs=TABS.filter(t=>t[2].includes(adm?'a':'p')),nm=(db.me&&db.me.nama)||u.nama;
  if(!tabs.some(t=>t[0]==tab))tab=tabs[0][0];
- $('nav').innerHTML=tabs.map(([k,l])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
+ $('nav').innerHTML=tabs.map(([k,l])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')">${IC(k)}${l}</button>`).join('');
  $('info').textContent=(db.lem.nama||'Lembaga belum diisi')+' • '+J()+' • TA '+tahunNama()+' • Semester '+db.akt.s+' • '+nm+' ('+(adm?'Admin':'Pengajar')+')';
  $('main').innerHTML=VIEWS[tab]();
  if(tab=='cetak')prev();
