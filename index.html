@@ -58,20 +58,31 @@ const K='raportApp.v1',$=id=>document.getElementById(id);
      menu Profil Lembaga masih kosong (mode contoh). Setelah diisi, data
      asli dipakai.
    - app  : judul aplikasi di header, tab browser, halaman login
-   - logo : dipakai di header, halaman login, dan kop raport.
+   - logo : logo contoh, tampil hanya selama Nama Lembaga masih kosong.
+            Tiap lembaga memasang logonya sendiri lewat menu
+            Profil Lembaga > Logo Lembaga (tanpa edit kode).
             Isi dengan data URI, atau nama file di folder yang sama
             dengan index.html (mis. 'logo.png' di assets Android).
    ===================================================================== */
 const BRAND={
  app:'Aplikasi Raport',
- nama:'Lembaga Pendidikan Contoh',
- alamat:'Jl. Contoh No. 123, Kecamatan Contoh, Kota Contoh',
- kota:'Kota Contoh',
- kepsek:'Nama Pimpinan Contoh',
+ nama:'Nama Lembaga',
+ alamat:'Alamat lengkap lembaga',
+ kota:'Kota',
+ kepsek:'Nama Pimpinan',
  nip:'000000000000000000',
  logo:'data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="#166534" stroke="#facc15" stroke-width="4"/><path d="M50 34c-8-5-19-6-28-3v34c9-3 20-2 28 3 8-5 19-6 28-3V31c-9-3-20-2-28 3z" fill="#fff"/><path d="M50 34v34" stroke="#166534" stroke-width="3"/><path d="M50 12l3.5 7.5 8 .8-6 5.4 1.8 7.9L50 29.4l-7.3 4.2 1.8-7.9-6-5.4 8-.8z" fill="#facc15"/></svg>')
 };
 $('brLogo').src=BRAND.logo;$('brApp').textContent=BRAND.app;document.title=BRAND.app;
+let bc={};try{bc=JSON.parse(localStorage.getItem('raportApp.brand'))||{}}catch(e){}
+const brCache=()=>{bc={nama:db.lem.nama||'',logo:db.lem.logo||''};try{localStorage.setItem('raportApp.brand',JSON.stringify(bc))}catch(e){}};
+const brL=()=>cu()?db.lem:bc;
+const brSrc=()=>{const x=brL();return x.logo||(x.nama?'':BRAND.logo)};
+const brName=()=>brL().nama||BRAND.nama;
+function brApply(){const s=brSrc(),im=$('brLogo');im.style.display=s?'':'none';if(s)im.src=s}
+function pickLogo(el){const f=el.files[0];if(!f)return;const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,200/Math.max(im.width,im.height));c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);db.lem.logo=c.toDataURL('image/png');save();brCache();render()};im.onerror=()=>alert('File gambar tidak bisa dibaca.');im.src=URL.createObjectURL(f)}
+function delLogo(){db.lem.logo='';save();brCache();render()}
+const logoCard=()=>card('Logo Lembaga',`<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><img src="${brSrc()||NOFOTO}" alt="" style="width:80px;height:80px;object-fit:contain;border:1px solid #b9c5be;border-radius:8px;background:#fff"><div><input type="file" accept="image/*" onchange="pickLogo(this)" style="width:auto"><button class="b g" onclick="delLogo()">Hapus logo</button><br><small>Pakai gambar persegi (PNG/JPG, latar transparan boleh). Otomatis diperkecil. Tampil di header, halaman login, dan kop raport. ${db.lem.logo?'Logo lembaga aktif.':db.lem.nama?'Belum ada logo: kop raport tanpa logo.':'Saat ini memakai logo bawaan.'}</small></div></div>`);
 const BL=()=>db.lem.nama?db.lem:{...db.lem,nama:BRAND.nama,alamat:BRAND.alamat,kota:BRAND.kota,kepsek:BRAND.kepsek,nip:BRAND.nip};
 const g=(k,a)=>a.map(n=>[n,k]);
 const TPL={
@@ -115,8 +126,8 @@ const card=(t,b)=>`<div class="card"><h2>${t}</h2>${b}</div>`;
 const VIEWS={
 lembaga(){
  const f=(l,k)=>`<div><label>${l}</label><input value="${esc(db.lem[k])}" placeholder="${esc(BRAND[k]||'')}" onchange="L('${k}',this.value)"></div>`;
- return card('Profil Lembaga',`<div class="row"><div><label>Jenjang</label><select onchange="setJ(this.value)">${Object.keys(TPL).map(j=>`<option ${j==J()?'selected':''}>${j}</option>`).join('')}</select></div>${f('Nama Lembaga','nama')}${f('Kota (untuk tanda tangan)','kota')}</div><br><div class="row">${f('Alamat','alamat')}${f(pondok()?'Nama Pimpinan Pondok':'Nama Kepala Sekolah','kepsek')}${f('NIP/NIY Pimpinan','nip')}</div>
- <br><h2>Batas Predikat</h2><div class="row">${f('Nilai minimum predikat teratas','pa')}${f('Minimum predikat kedua','pb')}${f('Minimum predikat ketiga','pc')}</div><small>Selama Nama Lembaga kosong, aplikasi dan raport menampilkan data contoh (nama, alamat, dan pimpinan ilustrasi). Isi kolom di atas untuk memakai data asli.</small><br><small>Predikat: ${J()=='TK'?'BSB / BSH / MB / BB':'A / B / C / D'}. Mengganti jenjang mengatur ulang batas ini ke nilai standar.</small>`)
+ return logoCard()+card('Profil Lembaga',`<div class="row"><div><label>Jenjang</label><select onchange="setJ(this.value)">${Object.keys(TPL).map(j=>`<option ${j==J()?'selected':''}>${j}</option>`).join('')}</select></div>${f('Nama Lembaga','nama')}${f('Kota (untuk tanda tangan)','kota')}</div><br><div class="row">${f('Alamat','alamat')}${f(pondok()?'Nama Pimpinan Pondok':'Nama Kepala Sekolah','kepsek')}${f('NIP/NIY Pimpinan','nip')}</div>
+ <br><h2>Batas Predikat</h2><div class="row">${f('Nilai minimum predikat teratas','pa')}${f('Minimum predikat kedua','pb')}${f('Minimum predikat ketiga','pc')}</div><small>Selama Nama Lembaga kosong, aplikasi dan raport memakai nama, alamat, dan pimpinan bawaan. Isi kolom di atas untuk memakai data asli.</small><br><small>Predikat: ${J()=='TK'?'BSB / BSH / MB / BB':'A / B / C / D'}. Mengganti jenjang mengatur ulang batas ini ke nilai standar.</small>`)
  +card('Cadangan Data',`<small>Data tersimpan di browser perangkat ini. Cadangkan secara berkala, terutama sebelum membersihkan browser atau pindah komputer.</small><br><button class="b" onclick="backup()">Cadangkan Data (.json)</button> <label style="display:inline-block;margin-left:8px">Pulihkan dari file: <input type="file" accept=".json" onchange="restore(this)" style="width:auto"></label>`);
 },
 tahun(){
@@ -141,7 +152,7 @@ cetak(){
 }};
 
 /* ---------- aksi ---------- */
-function L(k,v){db.lem[k]=v;save()}
+function L(k,v){db.lem[k]=v;if(k=='nama')brCache();save()}
 function setJ(v){db.lem.jenjang=v;const[a,b,c]=PA[v]||[90,80,70];Object.assign(db.lem,{pa:a,pb:b,pc:c});save();render()}
 function loadTpl(){if(!confirm('Ganti semua komponen dengan contoh jenjang '+J()+'?'))return;db.komp=mk(J());save();render()}
 function sn(sid,f,v){if(f[0]!='_'&&!canEdit(cur.kelas,f))return alert('Anda tidak ditugaskan untuk mapel ini.');const k=ak()+sid;(db.nilai[k]=db.nilai[k]||{})[f]=v;save()}
@@ -222,7 +233,7 @@ async function loadAll(){
  const cd=(cfg[0]||{}).data||{},d=Object.assign(fresh(),cd);
  d.siswa=siswa.sort((a,b)=>a.nama.localeCompare(b.nama));d.guru=guru;d.users=users.map(u=>({...u,tugas:u.tugas||[]}));d.me=(prof[0]||{}).data||{};d.jadwal=Array.isArray(jw)?jw:[];
  d.nilai={};nl.forEach(r=>{const k=r.tahun_id+'|'+r.semester+'|'+r.siswa_id;(d.nilai[k]=d.nilai[k]||{})[r.komp_id]=r.nilai});
- db=d;sess=me.id;takeSnap();syncGuru();
+ db=d;sess=me.id;takeSnap();syncGuru();brCache();
  if(me.role=='admin'&&!Object.keys(cd).length){snap.cfg='';save()}
  st('Data dimuat');
 }
@@ -254,7 +265,7 @@ async function doLogin(){
   fails=0;login()}
  catch(e){if(++fails>=5){lock=now+30000;fails=0}setS(null);$('lerr').textContent=e.message=='Failed to fetch'?'Tidak bisa terhubung ke internet.':/invalid/i.test(e.message)?(lr=='admin'?'Email atau kata sandi salah.':'Nama pengguna atau kata sandi salah.'):e.message}
 }
-VIEWS.login=()=>{const a=lr=='admin';return `<div style="max-width:400px;margin:30px auto"><div style="text-align:center;margin-bottom:14px"><img src="${BRAND.logo}" alt="" style="width:76px;height:76px"><div style="font-weight:700;font-size:17px;margin-top:6px">${esc(BRAND.nama)}</div><small>${esc(BRAND.app)}</small></div><div style="display:flex;gap:6px;margin-bottom:10px"><button class="b${a?'':' g'}" style="flex:1" onclick="setLr('admin')">Masuk sebagai Admin</button><button class="b${a?' g':''}" style="flex:1" onclick="setLr('pengajar')">Masuk sebagai Pengajar</button></div>`+card(a?'Login Admin':'Login Pengajar',`<small>${a?'Akses penuh: data lembaga, siswa, guru, komponen, pengguna, dan semua nilai.':'Akses terbatas: mengisi nilai dan mencetak raport untuk kelas dan mapel yang ditugaskan admin.'}</small><br><br><label>${a?'Email admin':'Nama pengguna'}</label><input id="lu" autocomplete="username"><br><br><label>Kata sandi</label><input id="lp" type="password" onkeydown="if(event.key=='Enter')doLogin()"><br><br><button class="b" onclick="doLogin()">Masuk</button><div id="lerr" style="color:#b91c1c;margin-top:8px"></div>${a?'':'<br><small>Belum punya akun? Minta admin membuatkannya.</small>'}`)+'</div>'};
+VIEWS.login=()=>{const a=lr=='admin';return `<div style="max-width:400px;margin:30px auto"><div style="text-align:center;margin-bottom:14px">${brSrc()?`<img src="${brSrc()}" alt="" style="width:76px;height:76px;object-fit:contain">`:''}<div style="font-weight:700;font-size:17px;margin-top:6px">${esc(brName())}</div><small>${esc(BRAND.app)}</small></div><div style="display:flex;gap:6px;margin-bottom:10px"><button class="b${a?'':' g'}" style="flex:1" onclick="setLr('admin')">Masuk sebagai Admin</button><button class="b${a?' g':''}" style="flex:1" onclick="setLr('pengajar')">Masuk sebagai Pengajar</button></div>`+card(a?'Login Admin':'Login Pengajar',`<small>${a?'Akses penuh: data lembaga, siswa, guru, komponen, pengguna, dan semua nilai.':'Akses terbatas: mengisi nilai dan mencetak raport untuk kelas dan mapel yang ditugaskan admin.'}</small><br><br><label>${a?'Email admin':'Nama pengguna'}</label><input id="lu" autocomplete="username"><br><br><label>Kata sandi</label><input id="lp" type="password" onkeydown="if(event.key=='Enter')doLogin()"><br><br><button class="b" onclick="doLogin()">Masuk</button><div id="lerr" style="color:#b91c1c;margin-top:8px"></div>${a?'':'<br><small>Belum punya akun? Minta admin membuatkannya.</small>'}`)+'</div>'};
 /* ---------- absensi, kehadiran pengajar, foto profil ---------- */
 const today=()=>new Date().toLocaleDateString('sv-SE'),mnext=m=>{const[y,n]=m.split('-').map(Number);return new Date(y,n,1).toLocaleDateString('sv-SE')};
 let ab={tgl:today(),bln:today().slice(0,7),dm:{},m:'_'};
@@ -483,7 +494,7 @@ function rp(s,i){
  const judul=J()=='TK'?'LAPORAN PERKEMBANGAN ANAK':pondok()?'LAPORAN HASIL BELAJAR SANTRI':'LAPORAN HASIL BELAJAR PESERTA DIDIK';
  const tgl=new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});
  return `<div style="${i?'page-break-before:always;':''}font-family:'Times New Roman',serif;font-size:12pt;padding:8px">
-<table style="width:100%;border-bottom:3px double #000"><tr><td width="14%" style="text-align:center"><img src="${BRAND.logo}" alt="" width="68" height="68"></td><td style="text-align:center"><b style="font-size:15pt">${esc(l.nama)}</b><br>${esc(l.alamat)}</td><td width="14%"></td></tr></table>
+<table style="width:100%;border-bottom:3px double #000"><tr><td width="14%" style="text-align:center">${brSrc()?`<img src="${brSrc()}" alt="" style="width:68px;height:68px;object-fit:contain">`:''}</td><td style="text-align:center"><b style="font-size:15pt">${esc(l.nama)}</b><br>${esc(l.alamat)}</td><td width="14%"></td></tr></table>
 <p style="text-align:center"><b>${judul}</b></p>
 <table style="width:100%"><tr><td width="18%">Nama</td><td width="42%">: ${esc(s.nama)}</td><td width="18%">Kelas</td><td>: ${esc(s.kelas)}</td></tr>
 <tr><td>NIS / NISN</td><td>: ${esc(s.nis)} / ${esc(s.nisn)}</td><td>Semester</td><td>: ${db.akt.s}</td></tr>
@@ -503,12 +514,12 @@ function word(){prev();dl(`raport-${cur.kelas}.doc`,'application/msword','\ufeff
 function render(){
  const u=cu(),mode=boot?'boot':!u?'login':'';
  $('out').style.display=u?'':'none';$('rf').style.display=u?'':'none';
- $('nav').style.display=mode?'none':'';
+ $('nav').style.display=mode?'none':'';brApply();
  if(mode){$('info').textContent=(db.lem.nama||BRAND.nama)+' • versi 8 (pengajar per mapel)';$('nav').innerHTML='';$('main').innerHTML=VIEWS[mode]();return}
  const adm=u.role=='admin',tabs=TABS.filter(t=>t[2].includes(adm?'a':'p')),nm=(db.me&&db.me.nama)||u.nama;
  if(!tabs.some(t=>t[0]==tab))tab=tabs[0][0];
  $('nav').innerHTML=tabs.map(([k,l])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')">${IC(k)}${l}</button>`).join('');
- $('info').textContent=(db.lem.nama||BRAND.nama+' (contoh)')+' • '+J()+' • TA '+tahunNama()+' • Semester '+db.akt.s+' • '+nm+' ('+(adm?'Admin':'Pengajar')+')';
+ $('info').textContent=(db.lem.nama||BRAND.nama)+' • '+J()+' • TA '+tahunNama()+' • Semester '+db.akt.s+' • '+nm+' ('+(adm?'Admin':'Pengajar')+')';
  $('main').innerHTML=VIEWS[tab]();
  if(tab=='cetak')prev();
 }
