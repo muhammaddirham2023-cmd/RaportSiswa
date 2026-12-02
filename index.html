@@ -6,14 +6,37 @@
 body{margin:0;font:14px/1.4 "Segoe UI",system-ui,sans-serif;background:#eef2ef;color:#1d2b27}
 header{background:#14532d;color:#fff;padding:10px 16px}
 header h1{margin:0;font-size:18px}
-#info{font-size:12px;opacity:.85}
+.hd-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.hd-a{display:flex;gap:6px;flex-shrink:0}
+.hd-a .b{margin:0;padding:6px 12px;font-size:13px;white-space:nowrap}
+#info{font-size:12px;opacity:.85;margin-top:2px}
+.hd-s{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:2px}
+#st{font-size:11px}
+#clk{font-size:12px;opacity:.9}
+.kg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+nav button{display:flex;align-items:center}
+nav button svg{margin-right:8px!important;flex-shrink:0;vertical-align:0!important}
 #layout{display:flex;align-items:stretch;min-height:calc(100vh - 62px)}
 nav{display:flex;flex-direction:column;gap:4px;background:#166534;padding:12px 10px;width:220px;flex-shrink:0}
 nav button{background:none;border:0;color:#d6f0de;padding:11px 14px;border-radius:6px;cursor:pointer;font:inherit;text-align:left;width:100%}
 nav button:hover{background:#1c7a40}
 nav button.on{background:#fff;color:#14532d;font-weight:600}
 main{padding:14px;flex:1;min-width:0}
-@media(max-width:760px){#layout{flex-direction:column}nav{width:auto;flex-direction:row;overflow-x:auto;padding:6px 10px}nav button{width:auto;white-space:nowrap}}
+@media(max-width:760px){
+#layout{flex-direction:column;min-height:0}
+header{padding:10px 12px}
+header h1{font-size:17px}
+nav{width:auto;flex-direction:row;gap:6px;overflow-x:auto;padding:8px 10px;position:sticky;top:0;z-index:50;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+nav::-webkit-scrollbar{display:none}
+nav button{width:auto;flex:0 0 auto;white-space:nowrap;padding:8px 12px;font-size:13px;border-radius:999px;background:#1c7a40;color:#fff}
+nav button svg{width:16px;height:16px;margin-right:6px!important}
+nav button.on{background:#fff;color:#14532d}
+main{padding:10px}
+.card{padding:12px;margin-bottom:10px}
+.kg{grid-template-columns:1fr 1fr;gap:8px}
+.row>div{min-width:130px}
+.b{padding:9px 14px}
+}
 .card{background:#fff;border:1px solid #d5ddd8;border-radius:8px;padding:14px;margin-bottom:12px}
 h2{margin:0 0 10px;font-size:16px}
 .sc{overflow-x:auto;margin-bottom:8px}
@@ -45,7 +68,11 @@ small{color:#5b6b64}
 </style></head>
 <body>
 <div id="toasts"></div>
-<header style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><h1>Aplikasi Raport</h1><div id="info"></div><div id="st" style="font-size:11px"></div><div id="clk" style="font-size:12px;opacity:.9"></div></div><div><button class="b g" id="rf" onclick="refresh()" style="display:none">↻ Muat Ulang</button><button class="b g" id="out" onclick="logout()" style="display:none">Keluar</button></div></header>
+<header>
+<div class="hd-top"><h1>Aplikasi Raport</h1><div class="hd-a"><button class="b g" id="rf" onclick="refresh()" style="display:none">↻ Muat Ulang</button><button class="b g" id="out" onclick="logout()" style="display:none">Keluar</button></div></div>
+<div id="info"></div>
+<div class="hd-s"><span id="st"></span><span id="clk"></span></div>
+</header>
 <div id="layout">
 <nav id="nav"></nav>
 <main id="main"></main>
@@ -285,7 +312,7 @@ VIEWS.dash=()=>{
  const u=cu(),adm=u.role=='admin',ks=kelasBoleh(),n=db.siswa.filter(s=>ks.includes(s.kelas)).length;
  const kc=adm?db.komp.length:db.komp.filter(c=>ks.some(k=>canEdit(k,c.id))).length;
  setTimeout(loadDash,0);
- return card('Dashboard',`<small>Selamat datang, ${esc((db.me&&db.me.nama)||u.nama)} • ${esc(tahunNama())} semester ${db.akt.s} • ${today()}</small><br><br><div class="row">${kpi(n,adm?'Siswa/Santri':'Siswa di kelas saya')}${kpi(ks.length,'Kelas')}${adm?kpi(db.users.filter(x=>x.role=='pengajar').length,'Pengajar'):''}${kpi(kc,adm?'Komponen penilaian':'Mapel yang saya ajar')}</div>`)
+ return card('Dashboard',`<small>Selamat datang, ${esc((db.me&&db.me.nama)||u.nama)} • ${esc(tahunNama())} semester ${db.akt.s} • ${today()}</small><br><br><div class="kg">${kpi(n,adm?'Siswa/Santri':'Siswa di kelas saya')}${kpi(ks.length,'Kelas')}${adm?kpi(db.users.filter(x=>x.role=='pengajar').length,'Pengajar'):''}${kpi(kc,adm?'Komponen penilaian':'Mapel yang saya ajar')}</div>`)
  +(adm?'':card('Jadwal Mengajar Hari Ini',jadwalHariIniHtml()))
  +card('Absensi Siswa Hari Ini',`<div id="dsa">Memuat…</div><br><button class="b" onclick="go('absensi')">Isi Absensi</button>`)
  +(adm?card('Kehadiran Pengajar Hari Ini',`<div id="dsg">Memuat…</div><br><button class="b" onclick="go('ag')">Lihat Kehadiran</button>`):'')
