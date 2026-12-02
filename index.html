@@ -8,6 +8,7 @@ header{background:#14532d;color:#fff;padding:10px 16px}
 header h1{margin:0;font-size:18px}
 .hd-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .hd-l{display:flex;align-items:center;gap:10px;min-width:0}
+.hlogo{width:36px;height:36px;border-radius:8px;background:#fff;padding:2px;object-fit:contain;flex-shrink:0}
 .mbtn{display:none;background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:8px;width:38px;height:38px;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;padding:0}
 nav .nh{display:none}
 #ov{display:none}
@@ -32,7 +33,7 @@ header{padding:10px 12px}
 header h1{font-size:17px}
 .mbtn{display:flex}
 nav{position:fixed;top:0;left:0;bottom:0;width:78%;max-width:300px;z-index:200;flex-direction:column;gap:2px;overflow-y:auto;background:#fff;padding:12px 12px 24px;transform:translateX(-105%);transition:transform .25s ease;box-shadow:4px 0 24px rgba(0,0,0,.25)}
-nav .nh{display:block;padding:6px 6px 14px;margin-bottom:8px;border-bottom:1px solid #e2e8e4;color:#14532d}
+nav .nh{display:block;overflow:hidden;padding:6px 6px 14px;margin-bottom:8px;border-bottom:1px solid #e2e8e4;color:#14532d}
 nav .nh b{display:block;font-size:15px;line-height:1.3}
 nav .nh small{display:block;margin-top:2px}
 nav button{width:100%;white-space:normal;padding:12px 14px;font-size:15px;border-radius:10px;background:none;color:#1d2b27}
@@ -82,7 +83,7 @@ small{color:#5b6b64}
 <body>
 <div id="toasts"></div>
 <header>
-<div class="hd-top"><div class="hd-l"><button class="mbtn" id="mb" onclick="toggleNav()" aria-label="Menu" style="display:none"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h10M4 17h16"/></svg></button><h1>Aplikasi Raport</h1></div><div class="hd-a"><button class="b g" id="rf" onclick="refresh()" style="display:none">↻ Muat Ulang</button><button class="b g" id="out" onclick="logout()" style="display:none">Keluar</button></div></div>
+<div class="hd-top"><div class="hd-l"><button class="mbtn" id="mb" onclick="toggleNav()" aria-label="Menu" style="display:none"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h10M4 17h16"/></svg></button><img id="hlogo" class="hlogo" alt="" style="display:none"><h1>Aplikasi Raport</h1></div><div class="hd-a"><button class="b g" id="rf" onclick="refresh()" style="display:none">↻ Muat Ulang</button><button class="b g" id="out" onclick="logout()" style="display:none">Keluar</button></div></div>
 <div id="info"></div>
 <div class="hd-s"><span id="st"></span><span id="clk"></span></div>
 </header>
@@ -94,6 +95,14 @@ small{color:#5b6b64}
 <script>
 const K='raportApp.v1',$=id=>document.getElementById(id);
 const g=(k,a)=>a.map(n=>[n,k]);
+const lg=()=>/^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(db.lem.logo||'')?db.lem.logo:'';
+const NOLOGO='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#eef2ef"/><text x="40" y="45" font-size="12" text-anchor="middle" fill="#8a9a92" font-family="sans-serif">Logo</text></svg>');
+/* Teks raport per bahasa (id / en / ar). Tambah bahasa baru cukup salin satu blok. */
+const RL={
+ id:{dir:'ltr',loc:'id-ID',judul:{tk:'LAPORAN PERKEMBANGAN ANAK',pondok:'LAPORAN HASIL BELAJAR SANTRI',umum:'LAPORAN HASIL BELAJAR PESERTA DIDIK'},nama:'Nama',kelas:'Kelas',nis:'NIS / NISN',smt:'Semester',ortu:'Orang Tua/Wali',ta:'Tahun Ajaran',no:'No',komp:'Komponen Penilaian',nilai:'Nilai',pred:'Predikat',avg:'Rata-rata',hadir:'Kehadiran',sakit:'Sakit',izin:'Izin',alpa:'Alpa',hari:'hari',catatan:'Catatan Wali Kelas',wali:'Wali Kelas',pimp:'Pimpinan Pondok',kepsek:'Kepala Sekolah',nip:'NIP.',ganjil:'Ganjil',genap:'Genap'},
+ en:{dir:'ltr',loc:'en-GB',judul:{tk:'CHILD DEVELOPMENT REPORT',pondok:'STUDENT LEARNING REPORT',umum:'STUDENT LEARNING REPORT'},nama:'Name',kelas:'Class',nis:'Student ID / NISN',smt:'Semester',ortu:'Parent/Guardian',ta:'Academic Year',no:'No',komp:'Assessment Component',nilai:'Score',pred:'Grade',avg:'Average',hadir:'Attendance',sakit:'Sick',izin:'Excused',alpa:'Absent',hari:'days',catatan:'Homeroom Teacher Notes',wali:'Homeroom Teacher',pimp:'Head of Boarding School',kepsek:'Principal',nip:'ID No.',ganjil:'Odd',genap:'Even'},
+ ar:{dir:'rtl',loc:'ar-EG-u-ca-gregory-nu-latn',judul:{tk:'تقرير نمو الطفل',pondok:'تقرير نتائج تعلّم الطالب',umum:'تقرير نتائج تعلّم الطالب'},nama:'الاسم',kelas:'الصف',nis:'رقم الطالب / NISN',smt:'الفصل الدراسي',ortu:'ولي الأمر',ta:'العام الدراسي',no:'م',komp:'عناصر التقييم',nilai:'الدرجة',pred:'التقدير',avg:'المتوسط',hadir:'الحضور',sakit:'مرض',izin:'إذن',alpa:'غياب',hari:'أيام',catatan:'ملاحظات مربّي الفصل',wali:'مربّي الفصل',pimp:'مدير المعهد',kepsek:'مدير المدرسة',nip:'رقم الموظف:',ganjil:'الأول',genap:'الثاني'}
+};
 const TPL={
  'TK':g('Aspek Perkembangan',['Nilai Agama dan Moral','Fisik Motorik','Kognitif','Bahasa','Sosial Emosional','Seni']),
  'SD':g('Mata Pelajaran',['Pendidikan Agama','Pendidikan Pancasila','Bahasa Indonesia','Matematika','IPAS','Seni Budaya','PJOK','Bahasa Inggris']),
@@ -136,6 +145,7 @@ const VIEWS={
 lembaga(){
  const f=(l,k)=>`<div><label>${l}</label><input value="${esc(db.lem[k])}" onchange="L('${k}',this.value)"></div>`;
  return card('Profil Lembaga',`<div class="row"><div><label>Jenjang</label><select onchange="setJ(this.value)">${Object.keys(TPL).map(j=>`<option ${j==J()?'selected':''}>${j}</option>`).join('')}</select></div>${f('Nama Lembaga','nama')}${f('Kota (untuk tanda tangan)','kota')}</div><br><div class="row">${f('Alamat','alamat')}${f(pondok()?'Nama Pimpinan Pondok':'Nama Kepala Sekolah','kepsek')}${f('NIP/NIY Pimpinan','nip')}</div>
+ <br><h2>Logo & Bahasa Raport</h2><div class="row" style="align-items:center"><div style="display:flex;gap:12px;align-items:center;flex:2;min-width:260px"><img src="${lg()||NOLOGO}" style="width:80px;height:80px;object-fit:contain;border:1px solid #cfd8d3;border-radius:8px;background:#fff;padding:4px;flex-shrink:0"><div><input type="file" accept="image/*" onchange="pickLogo(this)"><button class="b r" style="margin:6px 0 0" onclick="delLogo()">Hapus logo</button><br><small>Logo tampil di kop raport dan header aplikasi. Gambar otomatis dikecilkan.</small></div></div><div><label>Bahasa Raport</label><select onchange="L('bahasa',this.value)">${[['id','Indonesia'],['en','English'],['ar','العربية (Arab)']].map(([v,n])=>`<option value="${v}" ${(db.lem.bahasa||'id')==v?'selected':''}>${n}</option>`).join('')}</select><small>Mengatur bahasa judul, label, dan tanda tangan pada raport.</small></div></div>
  <br><h2>Batas Predikat</h2><div class="row">${f('Nilai minimum predikat teratas','pa')}${f('Minimum predikat kedua','pb')}${f('Minimum predikat ketiga','pc')}</div><small>Predikat: ${J()=='TK'?'BSB / BSH / MB / BB':'A / B / C / D'}. Mengganti jenjang mengatur ulang batas ini ke nilai standar.</small>`)
  +card('Cadangan Data',`<small>Data tersimpan di browser perangkat ini. Cadangkan secara berkala, terutama sebelum membersihkan browser atau pindah komputer.</small><br><button class="b" onclick="backup()">Cadangkan Data (.json)</button> <label style="display:inline-block;margin-left:8px">Pulihkan dari file: <input type="file" accept=".json" onchange="restore(this)" style="width:auto"></label>`);
 },
@@ -162,6 +172,8 @@ cetak(){
 
 /* ---------- aksi ---------- */
 function L(k,v){db.lem[k]=v;save()}
+function pickLogo(el){const f=el.files[0];if(!f)return;const im=new Image();im.onerror=()=>alert('File bukan gambar yang valid.');im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,240/Math.max(im.width,im.height));c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const x=c.getContext('2d');x.drawImage(im,0,0,c.width,c.height);let u=c.toDataURL('image/png');if(u.length>120000){x.globalCompositeOperation='destination-over';x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);u=c.toDataURL('image/jpeg',.85)}L('logo',u);render()};im.src=URL.createObjectURL(f)}
+function delLogo(){L('logo','');render()}
 function setJ(v){db.lem.jenjang=v;const[a,b,c]=PA[v]||[90,80,70];Object.assign(db.lem,{pa:a,pb:b,pc:c});save();render()}
 function loadTpl(){if(!confirm('Ganti semua komponen dengan contoh jenjang '+J()+'?'))return;db.komp=mk(J());save();render()}
 function sn(sid,f,v){if(f[0]!='_'&&!canEdit(cur.kelas,f))return alert('Anda tidak ditugaskan untuk mapel ini.');const k=ak()+sid;(db.nilai[k]=db.nilai[k]||{})[f]=v;save()}
@@ -490,7 +502,7 @@ VIEWS.jadwal=()=>cu().role=='admin'?jadwalAdmin():jadwalGuru();
 
 /* ---------- raport ---------- */
 function rp(s,i){
- const l=db.lem,n=db.nilai[ak()+s.id]||{},w=db.guru.find(x=>x.wali&&x.wali==s.kelas)||{},td='border:1px solid #000;padding:4px;';
+ const l=db.lem,T=RL[l.bahasa]||RL.id,n=db.nilai[ak()+s.id]||{},w=db.guru.find(x=>x.wali&&x.wali==s.kelas)||{},td='border:1px solid #000;padding:4px;';
  const vals=db.komp.map(c=>n[c.id]).filter(v=>v!==undefined&&v!=='').map(Number);
  const avg=vals.length?(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1):'-';
  let no=0,rows='';
@@ -498,34 +510,35 @@ function rp(s,i){
   rows+=`<tr><td colspan="4" style="${td}background:#eeeeee"><b>${esc(gr)}</b></td></tr>`;
   db.komp.filter(c=>c.kelompok==gr).forEach(c=>{const v=n[c.id]??'';rows+=`<tr><td style="${td}text-align:center">${++no}</td><td style="${td}">${esc(c.nama)}</td><td style="${td}text-align:center">${esc(v)}</td><td style="${td}text-align:center">${v===''?'':pred(v)}</td></tr>`});
  });
- const judul=J()=='TK'?'LAPORAN PERKEMBANGAN ANAK':pondok()?'LAPORAN HASIL BELAJAR SANTRI':'LAPORAN HASIL BELAJAR PESERTA DIDIK';
- const tgl=new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});
- return `<div style="${i?'page-break-before:always;':''}font-family:'Times New Roman',serif;font-size:12pt;padding:8px">
-<div style="text-align:center;border-bottom:3px double #000;padding-bottom:6px"><b style="font-size:15pt">${esc(l.nama||'NAMA LEMBAGA')}</b><br>${esc(l.alamat)}</div>
+ const judul=J()=='TK'?T.judul.tk:pondok()?T.judul.pondok:T.judul.umum,smt=db.akt.s=='Ganjil'?T.ganjil:db.akt.s=='Genap'?T.genap:db.akt.s;
+ const tgl=new Date().toLocaleDateString(T.loc,{day:'numeric',month:'long',year:'numeric'});
+ return `<div dir="${T.dir}" style="${i?'page-break-before:always;':''}font-family:'Times New Roman','Traditional Arabic','Amiri',serif;font-size:12pt;padding:8px">
+<table style="width:100%;border-bottom:3px double #000;border-collapse:collapse"><tr>${lg()?`<td width="80" style="padding-bottom:6px"><img src="${lg()}" width="70" height="70" alt="" style="object-fit:contain"></td>`:''}<td style="text-align:center;padding-bottom:6px"><b style="font-size:15pt">${esc(l.nama||'NAMA LEMBAGA')}</b><br>${esc(l.alamat)}</td>${lg()?'<td width="80"></td>':''}</tr></table>
 <p style="text-align:center"><b>${judul}</b></p>
-<table style="width:100%"><tr><td width="18%">Nama</td><td width="42%">: ${esc(s.nama)}</td><td width="18%">Kelas</td><td>: ${esc(s.kelas)}</td></tr>
-<tr><td>NIS / NISN</td><td>: ${esc(s.nis)} / ${esc(s.nisn)}</td><td>Semester</td><td>: ${db.akt.s}</td></tr>
-<tr><td>Orang Tua/Wali</td><td>: ${esc(s.ortu)}</td><td>Tahun Ajaran</td><td>: ${esc(tahunNama())}</td></tr></table><br>
-<table style="width:100%;border-collapse:collapse"><tr style="background:#dddddd"><th style="${td}" width="8%">No</th><th style="${td}">Komponen Penilaian</th><th style="${td}" width="14%">Nilai</th><th style="${td}" width="14%">Predikat</th></tr>${rows}
-<tr><td colspan="2" style="${td}"><b>Rata-rata</b></td><td style="${td}text-align:center"><b>${avg}</b></td><td style="${td}text-align:center">${vals.length?pred(avg):''}</td></tr></table>
-<p><b>Kehadiran:</b> Sakit ${n._s||0} hari, Izin ${n._i||0} hari, Alpa ${n._a||0} hari</p>
-<p><b>Catatan Wali Kelas:</b><br>${esc(n._c||'-')}</p>
+<table style="width:100%"><tr><td width="18%">${T.nama}</td><td width="42%">: ${esc(s.nama)}</td><td width="18%">${T.kelas}</td><td>: ${esc(s.kelas)}</td></tr>
+<tr><td>${T.nis}</td><td>: ${esc(s.nis)} / ${esc(s.nisn)}</td><td>${T.smt}</td><td>: ${smt}</td></tr>
+<tr><td>${T.ortu}</td><td>: ${esc(s.ortu)}</td><td>${T.ta}</td><td>: ${esc(tahunNama())}</td></tr></table><br>
+<table style="width:100%;border-collapse:collapse"><tr style="background:#dddddd"><th style="${td}" width="8%">${T.no}</th><th style="${td}">${T.komp}</th><th style="${td}" width="14%">${T.nilai}</th><th style="${td}" width="14%">${T.pred}</th></tr>${rows}
+<tr><td colspan="2" style="${td}"><b>${T.avg}</b></td><td style="${td}text-align:center"><b>${avg}</b></td><td style="${td}text-align:center">${vals.length?pred(avg):''}</td></tr></table>
+<p><b>${T.hadir}:</b> ${T.sakit} ${n._s||0} ${T.hari}, ${T.izin} ${n._i||0} ${T.hari}, ${T.alpa} ${n._a||0} ${T.hari}</p>
+<p><b>${T.catatan}:</b><br>${esc(n._c||'-')}</p>
 <table style="width:100%;text-align:center;margin-top:16px"><tr><td></td><td></td><td>${esc(l.kota)}, ${tgl}</td></tr>
-<tr><td width="33%">Orang Tua/Wali</td><td width="34%">Wali Kelas</td><td width="33%">${pondok()?'Pimpinan Pondok':'Kepala Sekolah'}</td></tr>
+<tr><td width="33%">${T.ortu}</td><td width="34%">${T.wali}</td><td width="33%">${pondok()?T.pimp:T.kepsek}</td></tr>
 <tr><td height="70"></td><td></td><td></td></tr>
-<tr><td>(....................)</td><td><u>${esc(w.nama||'....................')}</u><br>${w.nip?'NIP. '+esc(w.nip):''}</td><td><u>${esc(l.kepsek||'....................')}</u><br>${l.nip?'NIP. '+esc(l.nip):''}</td></tr></table></div>`;
+<tr><td>(....................)</td><td><u>${esc(w.nama||'....................')}</u><br>${w.nip?T.nip+' '+esc(w.nip):''}</td><td><u>${esc(l.kepsek||'....................')}</u><br>${l.nip?T.nip+' '+esc(l.nip):''}</td></tr></table></div>`;
 }
 function prev(){const p=$('paper');if(!p)return;const sis=db.siswa.filter(s=>s.kelas==cur.kelas);p.innerHTML=sis.length?sis.map(rp).join(''):'<p>Belum ada data di kelas ini.</p>'}
 function word(){prev();dl(`raport-${cur.kelas}.doc`,'application/msword','\ufeff<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>@page{size:A4;margin:2cm}</style></head><body>'+$('paper').innerHTML+'</body></html>')}
 
 function render(){
  const u=cu(),mode=boot?'boot':!u?'login':'';
+ const hl=$('hlogo');if(hl){const lo=!mode&&lg();hl.style.display=lo?'':'none';if(lo)hl.src=lg()}
  $('out').style.display=u?'':'none';$('rf').style.display=u?'':'none';$('mb').style.display=u?'':'none';closeNav();
  $('nav').style.display=mode?'none':'';
  if(mode){$('info').textContent=(db.lem.nama||'Aplikasi Raport')+' • versi 8 (pengajar per mapel)';$('nav').innerHTML='';$('main').innerHTML=VIEWS[mode]();return}
  const adm=u.role=='admin',tabs=TABS.filter(t=>t[2].includes(adm?'a':'p')),nm=(db.me&&db.me.nama)||u.nama;
  if(!tabs.some(t=>t[0]==tab))tab=tabs[0][0];
- $('nav').innerHTML=`<div class="nh"><b>${esc(db.lem.nama||'Aplikasi Raport')}</b><small>${esc(nm)} • ${adm?'Admin':'Pengajar'}</small></div>`+tabs.map(([k,l])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')">${IC(k)}${l}</button>`).join('');
+ $('nav').innerHTML=`<div class="nh">${lg()?`<img src="${lg()}" width="40" height="40" style="float:left;margin:0 10px 0 0;border-radius:8px;object-fit:contain">`:''}<b>${esc(db.lem.nama||'Aplikasi Raport')}</b><small>${esc(nm)} • ${adm?'Admin':'Pengajar'}</small></div>`+tabs.map(([k,l])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')">${IC(k)}${l}</button>`).join('');
  $('info').textContent=(db.lem.nama||'Lembaga belum diisi')+' • '+J()+' • TA '+tahunNama()+' • Semester '+db.akt.s+' • '+nm+' ('+(adm?'Admin':'Pengajar')+')';
  $('main').innerHTML=VIEWS[tab]();
  if(tab=='cetak')prev();
